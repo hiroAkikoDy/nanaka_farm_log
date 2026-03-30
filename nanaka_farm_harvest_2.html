@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ナナカファーム 収穫記録</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eeedea;
+    --text: #1a1a18; --text2: #5a5a56; --text3: #9a9a96;
+    --border: rgba(0,0,0,0.10); --border2: rgba(0,0,0,0.18);
+    --accent: #854F0B; --accent2: #EF9F27;
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2c;
+      --text: #e8e6e0; --text2: #a0a09a; --text3: #60605c;
+      --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.16);
+    }
+  }
+  body { font-family: -apple-system,'Hiragino Sans','Yu Gothic UI',sans-serif; background:var(--bg); color:var(--text); font-size:14px; min-height:100vh; }
+
+  header { padding:10px 20px; border-bottom:0.5px solid var(--border2); display:flex; align-items:center; gap:12px; background:var(--bg); position:sticky; top:0; z-index:100; }
+  header h1 { font-size:14px; font-weight:500; color:var(--text2); }
+  #save-status { margin-left:auto; font-size:10px; color:var(--text3); }
+
+  .main { display:grid; grid-template-columns:340px 1fr; gap:0; height:calc(100vh - 45px); }
+
+  /* ── 入力フォーム ── */
+  .form-panel { border-right:0.5px solid var(--border2); padding:14px; overflow-y:auto; }
+  .fg { margin-bottom:9px; }
+  .fl { font-size:10px; color:var(--text3); display:block; margin-bottom:3px; font-weight:500; text-transform:uppercase; letter-spacing:0.04em; }
+  select, input[type="text"], input[type="number"], input[type="date"], textarea {
+    width:100%; font-size:12px; padding:5px 8px;
+    border:0.5px solid var(--border2); border-radius:var(--radius);
+    background:var(--bg); color:var(--text); font-family:inherit; outline:none;
+  }
+  select:focus, input:focus, textarea:focus { border-color:var(--accent2); }
+  textarea { height:40px; resize:none; }
+  input[type="number"] { -moz-appearance:textfield; }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance:none; }
+
+  .num-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+  /* 派生値プレビュー */
+  .derived { background:var(--bg2); border-radius:var(--radius); padding:10px 12px; margin-bottom:10px; border:0.5px solid var(--border); }
+  .derived-title { font-size:10px; color:var(--text3); font-weight:500; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em; }
+  .derived-row { display:flex; justify-content:space-between; font-size:11px; padding:2px 0; border-bottom:0.5px solid var(--border); }
+  .derived-row:last-child { border-bottom:none; }
+  .derived-val { font-weight:500; color:var(--accent); }
+  .derived-val.good { color:#1D9E75; }
+  .derived-val.warn { color:#D85A30; }
+
+  .abtn { width:100%; padding:7px; font-size:12px; font-weight:500; border:0.5px solid var(--accent); background:var(--accent); color:#fff; border-radius:var(--radius); cursor:pointer; margin-bottom:12px; transition:opacity 0.15s; }
+  .abtn:hover { opacity:0.85; }
+
+  /* ── 記録一覧 ── */
+  .list-panel { overflow-y:auto; padding:14px; }
+  .panel-head { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .panel-title { font-size:11px; font-weight:500; color:var(--text2); }
+  .filter-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .filter-btn { font-size:11px; padding:3px 10px; border-radius:20px; border:0.5px solid var(--border2); background:var(--bg); color:var(--text2); cursor:pointer; }
+  .filter-btn.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+
+  /* 統計バー */
+  .stats-bar { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .stat-card { background:var(--bg2); border-radius:var(--radius); padding:10px 12px; border:0.5px solid var(--border); }
+  .stat-n { font-size:18px; font-weight:500; color:var(--text); }
+  .stat-l { font-size:9px; color:var(--text3); margin-top:1px; }
+
+  /* レコードカード */
+  .rec-card { background:var(--bg); border:0.5px solid var(--border2); border-radius:var(--radius); padding:12px 14px; margin-bottom:8px; cursor:pointer; transition:box-shadow 0.1s; }
+  .rec-card:hover { box-shadow:0 2px 10px rgba(0,0,0,0.07); }
+  .rec-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .rec-date { font-size:12px; font-weight:500; color:var(--text); }
+  .rec-field { font-size:11px; color:var(--text2); }
+  .rec-lot { font-size:10px; color:var(--text3); margin-left:auto; }
+  .rec-nums { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:6px; }
+  .rec-num { text-align:center; }
+  .rec-num-v { font-size:13px; font-weight:500; color:var(--text); }
+  .rec-num-l { font-size:9px; color:var(--text3); }
+  .rec-derived { display:flex; gap:12px; padding-top:6px; border-top:0.5px solid var(--border); }
+  .rd { font-size:10px; }
+  .rd-l { color:var(--text3); }
+  .rd-v { font-weight:500; }
+  .rd-v.good { color:#1D9E75; }
+  .rd-v.warn { color:#D85A30; }
+  .rec-notes { font-size:10px; color:var(--text3); margin-top:4px; padding-top:4px; border-top:0.5px solid var(--border); }
+  .del-btn { font-size:10px; color:var(--text3); cursor:pointer; padding:2px 6px; border:0.5px solid transparent; border-radius:4px; background:none; margin-left:auto; }
+  .del-btn:hover { border-color:#e24b4a; color:#e24b4a; background:#fcebeb; }
+  .empty { font-size:11px; color:var(--text3); padding:20px 0; text-align:center; }
+
+  /* エクスポート */
+  .exp-area { border-top:0.5px solid var(--border); padding-top:12px; margin-top:4px; }
+  .sec-title { font-size:11px; font-weight:500; color:var(--text2); margin-bottom:6px; }
+  .exp-btns { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .exp-btn { font-size:11px; padding:4px 10px; border:0.5px solid var(--border2); border-radius:var(--radius); background:var(--bg); color:var(--text); cursor:pointer; }
+  .exp-btn:hover { background:var(--bg2); }
+  .exp-btn.gist { border-color:#1D9E75; color:#1D9E75; }
+  #eout { width:100%; height:80px; font-size:10px; font-family:monospace; background:var(--bg2); border:0.5px solid var(--border); border-radius:var(--radius); padding:7px; color:var(--text2); resize:vertical; }
+
+  /* トースト */
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(60px); background:var(--text); color:var(--bg); padding:7px 16px; border-radius:20px; font-size:12px; transition:transform 0.25s ease; pointer-events:none; z-index:999; white-space:nowrap; }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🥬 ナナカファーム 収穫記録</h1>
+  <span id="save-status"></span>
+</header>
+
+<div class="main">
+  <!-- 入力フォーム -->
+  <div class="form-panel">
+    <div class="fg">
+      <label class="fl">日付</label>
+      <input type="date" id="f-date">
+    </div>
+    <div class="fg">
+      <label class="fl">圃場</label>
+      <select id="f-field">
+        <option value="">選択...</option>
+        <optgroup label="クレソン畑">
+          <option>クレソン圃場A（成道寺谷）</option>
+          <option>クレソン圃場B（お手水）</option>
+        </optgroup>
+        <optgroup label="水田 ── 成道寺谷">
+          <option>成道寺谷１</option><option>成道寺谷２</option><option>成道寺谷３</option>
+          <option>成道寺谷４</option><option>成道寺谷５</option><option>成道寺谷６</option>
+          <option>成道寺谷７</option><option>成道寺谷８</option>
+        </optgroup>
+        <optgroup label="水田 ── その他">
+          <option>あなじぞう_01</option><option>あなじぞう_02</option><option>あなじぞう_15</option>
+          <option>おちょうず_01</option><option>おちょうず_02</option><option>おちょうず_03</option>
+          <option>きたじま_05</option><option>きたじま_06</option>
+          <option>ながまち_10</option><option>ながまち_11</option><option>ながまち_12</option>
+          <option>くぼ_17</option><option>くぼ_18</option>
+        </optgroup>
+        <optgroup label="ハウス・畑">
+          <option>はたのはらハウス_16</option><option>おちょうず_04</option>
+        </optgroup>
+        <optgroup label="その他">
+          <option>圃場外</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="num-row">
+      <div class="fg">
+        <label class="fl">収穫開始時刻</label>
+        <select id="f-harvest-time">
+          <option value="">未設定</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="fl">主作業者（JOINキー）</label>
+        <input type="text" id="f-primary-worker" list="worker-list2" placeholder="ひろあき" autocomplete="off">
+        <datalist id="worker-list2">
+          <option value="ひろあき"><option value="ゆかり"><option value="その他">
+        </datalist>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="fl">追加作業者（任意）</label>
+      <input type="text" id="f-sub-workers" list="worker-list3" placeholder="ゆかり など" autocomplete="off">
+      <datalist id="worker-list3">
+        <option value="ゆかり"><option value="ひろあき"><option value="その他">
+      </datalist>
+    </div>
+
+    <!-- ロット自動推定パネル（案A + 案C） -->
+    <div class="derived" id="lot-panel" style="margin-bottom:8px;">
+      <div class="derived-title" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>ロット推定</span>
+        <span id="lot-hint" style="font-size:9px;color:var(--text3);">日付・圃場を入力すると自動推定</span>
+      </div>
+      <div id="lot-suggestion" style="font-size:11px;color:var(--text2);padding:4px 0;">—</div>
+      <div style="margin-top:6px;">
+        <label class="fl">ロットID（確認・手動変更可）</label>
+        <select id="f-lot">
+          <option value="">未設定</option>
+          <option>LOT-2026-KURESON-KM-01</option>
+          <option>LOT-2026-KURESON-KJ-01</option>
+          <option>LOT-2026-KONEGI-KM-01</option>
+          <option>LOT-2026-KABOCHA-KM-01</option>
+          <option>LOT-2026-SUIZENJI-KJ-01</option>
+          <option>LOT-2026-KUUSINSAI-KJ-01</option>
+          <option>LOT-2026-NEGINAE-KM-01</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="num-row">
+      <div class="fg">
+        <label class="fl">収穫ケース数</label>
+        <input type="number" id="f-cases" min="0" step="1" placeholder="0" oninput="updateDerived()">
+      </div>
+      <div class="fg">
+        <label class="fl">収穫重量 kg</label>
+        <input type="number" id="f-harvest-kg" min="0" step="0.1" placeholder="0.0" oninput="updateDerived()">
+      </div>
+    </div>
+    <div class="num-row">
+      <div class="fg">
+        <label class="fl">製品量 kg</label>
+        <input type="number" id="f-product-kg" min="0" step="0.1" placeholder="0.0" oninput="updateDerived()">
+      </div>
+      <div class="fg">
+        <label class="fl">廃棄ケース数（任意）</label>
+        <input type="number" id="f-discard-cases" min="0" step="1" placeholder="0">
+      </div>
+    </div>
+    <div class="fg">
+      <label class="fl">メモ（任意）</label>
+      <textarea id="f-notes" placeholder="気づいたことなど"></textarea>
+    </div>
+
+    <!-- 派生値プレビュー -->
+    <div class="derived" id="derived-preview">
+      <div class="derived-title">算出値プレビュー</div>
+      <div class="derived-row"><span>廃棄量（推計）</span><span class="derived-val" id="d-discard">— kg</span></div>
+      <div class="derived-row"><span>歩留まり率</span><span class="derived-val" id="d-yield">— %</span></div>
+      <div class="derived-row"><span>kg / ケース</span><span class="derived-val" id="d-kgcase">— kg</span></div>
+    </div>
+
+    <button id="abtn" class="abtn" onclick="addRecord()">＋ 記録を追加</button>
+
+    <!-- エクスポート -->
+    <div class="exp-area">
+      <div class="sec-title">エクスポート</div>
+      <div class="exp-btns">
+        <button class="exp-btn" onclick="dlJson()">⬇ DL（全期間）</button>
+        <button class="exp-btn gist" onclick="saveToGist()">☁ Gistに保存</button>
+      </div>
+      <textarea id="eout" readonly placeholder="DLまたはGist保存後にJSONを表示..."></textarea>
+    </div>
+  </div>
+
+  <!-- 記録一覧 -->
+  <div class="list-panel">
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-card"><div class="stat-n" id="s-count">0</div><div class="stat-l">記録件数</div></div>
+      <div class="stat-card"><div class="stat-n" id="s-harvest">0<span style="font-size:11px;color:var(--text3)">kg</span></div><div class="stat-l">総収穫量</div></div>
+      <div class="stat-card"><div class="stat-n" id="s-product">0<span style="font-size:11px;color:var(--text3)">kg</span></div><div class="stat-l">総製品量</div></div>
+      <div class="stat-card"><div class="stat-n" id="s-yield">—<span style="font-size:11px;color:var(--text3)">%</span></div><div class="stat-l">平均歩留まり</div></div>
+    </div>
+
+    <div class="filter-row" id="filter-row"></div>
+    <div id="rec-list"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── 設定 ────────────────────────────────────────────────────────────────────
+const GIST_TOKEN = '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';
+const GIST_ID    = '651c10b2d472232490675b1f9e2276b7';
+const STORAGE_KEY = 'nanaka_harvest_records';
+
+// ─── 状態 ────────────────────────────────────────────────────────────────────
+let records = [];
+let activeFilter = 'all';
+let editingId = null;
+
+// ─── CropLotマスタ（Neo4jのデータを反映） ─────────────────────────────────
+const LOTS = [
+  { id:'LOT-2026-KURESON-KM-01', crop:'クレソン',  location:'熊本市',
+    fields:['クレソン圃場A','クレソン圃場A（成道寺谷）'],
+    from:'2025-12-01', to:'2026-04-30', label:'クレソン_熊本市' },
+  { id:'LOT-2026-KURESON-KJ-01', crop:'クレソン',  location:'久住',
+    fields:['クレソン圃場B','クレソン圃場B（お手水）','成道寺谷'],
+    from:'2026-05-30', to:'2026-12-30', label:'クレソン_久住' },
+  { id:'LOT-2026-KONEGI-KM-01',  crop:'小ねぎ',   location:'熊本市 10a畑',
+    fields:['おちょうず_04'],
+    from:'2026-05-15', to:'2026-07-30', label:'小ねぎ_熊本市' },
+  { id:'LOT-2026-KABOCHA-KM-01', crop:'かぼちゃ等',location:'熊本市',
+    fields:['はたのはらハウス_16'],
+    from:'2026-08-01', to:'2026-10-31', label:'かぼちゃ_熊本市' },
+  { id:'LOT-2026-SUIZENJI-KJ-01',crop:'水前寺菜', location:'久住 特殊水田',
+    fields:['くぼ_17','くぼ_18'],
+    from:'2026-06-01', to:'2026-09-30', label:'水前寺菜_久住' },
+  { id:'LOT-2026-KUUSINSAI-KJ-01',crop:'空芯菜',  location:'久住 特殊水田',
+    fields:['くぼ_17','くぼ_18'],
+    from:'2026-06-01', to:'2026-09-30', label:'空芯菜_久住' },
+  { id:'LOT-2026-NEGINAE-KM-01', crop:'ねぎ苗',   location:'熊本市 10a畑',
+    fields:['おちょうず_01','おちょうず_02','おちょうず_03'],
+    from:'2026-09-15', to:'2026-10-30', label:'ねぎ苗_熊本市' },
+];
+
+function suggestLot(date, field) {
+  if (!date || !field) return null;
+  const matches = LOTS.filter(l =>
+    date >= l.from && date <= l.to &&
+    l.fields.some(f => field.includes(f) || f.includes(field.split('（')[0]))
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function onDateOrFieldChange() {
+  const date  = document.getElementById('f-date').value;
+  const field = document.getElementById('f-field').value;
+  const lot   = suggestLot(date, field);
+  const hint  = document.getElementById('lot-hint');
+  const sug   = document.getElementById('lot-suggestion');
+  const sel   = document.getElementById('f-lot');
+  if (lot) {
+    sug.innerHTML = `<span style="color:var(--accent2);font-weight:500;">▶ ${lot.label}</span>
+      <span style="color:var(--text3);font-size:9px;margin-left:6px;">${lot.crop} / ${lot.location}</span>`;
+    hint.textContent = '自動推定 — 変更可';
+    if (!sel.value) sel.value = lot.id;
+  } else if (date && field) {
+    sug.textContent = '該当ロットなし — 手動で選択してください';
+    hint.textContent = '手動設定';
+  } else {
+    sug.textContent = '—';
+    hint.textContent = '日付・圃場を入力すると自動推定';
+  }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+const round1 = v => Math.round(v * 10) / 10;
+const round0 = v => Math.round(v);
+
+function load() {
+  try { records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch { records = []; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+// ─── 派生値計算 ───────────────────────────────────────────────────────────────
+function calcDerived(r) {
+  const h = parseFloat(r.harvest_kg) || 0;
+  const p = parseFloat(r.product_kg) || 0;
+  const c = parseInt(r.cases) || 0;
+  return {
+    discard_kg: h > 0 && p > 0 ? round1(h - p) : null,
+    yield_pct:  h > 0 && p > 0 ? round1(p / h * 100) : null,
+    kg_per_case: h > 0 && c > 0 ? round1(h / c) : null,
+  };
+}
+
+function updateDerived() {
+  const h = parseFloat(document.getElementById('f-harvest-kg').value) || 0;
+  const p = parseFloat(document.getElementById('f-product-kg').value) || 0;
+  const c = parseInt(document.getElementById('f-cases').value) || 0;
+
+  const dd = document.getElementById('d-discard');
+  const dy = document.getElementById('d-yield');
+  const dk = document.getElementById('d-kgcase');
+
+  if (h > 0 && p > 0) {
+    const disc = round1(h - p);
+    const yld  = round1(p / h * 100);
+    dd.textContent = disc + ' kg';
+    dy.textContent = yld + ' %';
+    dy.className = 'derived-val ' + (yld >= 70 ? 'good' : yld >= 50 ? '' : 'warn');
+  } else {
+    dd.textContent = '— kg';
+    dy.textContent = '— %';
+    dy.className = 'derived-val';
+  }
+  dk.textContent = (h > 0 && c > 0) ? round1(h / c) + ' kg' : '— kg';
+}
+
+// ─── 追加・編集・削除 ──────────────────────────────────────────────────────────
+function addRecord() {
+  const date  = document.getElementById('f-date').value;
+  const field = document.getElementById('f-field').value;
+  const hkg   = document.getElementById('f-harvest-kg').value;
+
+  if (!date)  { toast('日付を入力してください'); return; }
+  if (!field) { toast('圃場を選択してください'); return; }
+  if (!hkg)   { toast('収穫重量を入力してください'); return; }
+
+  const data = {
+    date,
+    field,
+    harvest_time:    document.getElementById('f-harvest-time').value,
+    primary_worker:  document.getElementById('f-primary-worker').value.trim() || 'ひろあき',
+    sub_workers:     document.getElementById('f-sub-workers').value.trim(),
+    lot_id:          document.getElementById('f-lot').value,
+    cases:           parseInt(document.getElementById('f-cases').value) || 0,
+    harvest_kg:      parseFloat(hkg),
+    product_kg:      parseFloat(document.getElementById('f-product-kg').value) || null,
+    discard_cases:   parseInt(document.getElementById('f-discard-cases').value) || null,
+    notes:           document.getElementById('f-notes').value.trim(),
+  };
+
+  if (editingId) {
+    const idx = records.findIndex(r => r.id === editingId);
+    if (idx !== -1) {
+      records[idx] = { ...records[idx], ...data };
+    }
+    editingId = null;
+    document.getElementById('abtn').textContent = '＋ 記録を追加';
+    toast('記録を更新しました');
+  } else {
+    records.unshift({ id: uid(), ...data, created_at: new Date().toISOString() });
+    toast('記録を追加しました');
+  }
+
+  save();
+  clearForm();
+  render();
+}
+
+function editRecord(id) {
+  const r = records.find(r => r.id === id);
+  if (!r) return;
+  document.getElementById('f-date').value            = r.date;
+  document.getElementById('f-field').value           = r.field;
+  document.getElementById('f-harvest-time').value    = r.harvest_time || '';
+  document.getElementById('f-primary-worker').value  = r.primary_worker || '';
+  document.getElementById('f-sub-workers').value     = r.sub_workers || '';
+  document.getElementById('f-lot').value             = r.lot_id || '';
+  document.getElementById('f-cases').value           = r.cases || '';
+  document.getElementById('f-harvest-kg').value      = r.harvest_kg || '';
+  document.getElementById('f-product-kg').value      = r.product_kg ?? '';
+  document.getElementById('f-discard-cases').value   = r.discard_cases || '';
+  document.getElementById('f-notes').value           = r.notes || '';
+  onDateOrFieldChange();
+  editingId = id;
+  document.getElementById('abtn').textContent = '✎ 更新';
+  updateDerived();
+  // フォームまでスクロール
+  document.querySelector('.form-panel').scrollTo({ top: 0, behavior: 'smooth' });
+  toast('編集中 — 変更後「更新」を押してください');
+  render();
+}
+
+function cancelEdit() {
+  editingId = null;
+  document.getElementById('abtn').textContent = '＋ 記録を追加';
+  clearForm();
+  render();
+}
+
+function delRecord(id) {
+  records = records.filter(r => r.id !== id);
+  save();
+  render();
+}
+
+function clearForm() {
+  ['f-harvest-time','f-primary-worker','f-sub-workers',
+   'f-cases','f-harvest-kg','f-product-kg','f-discard-cases','f-notes'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('f-lot').value = '';
+  document.getElementById('lot-suggestion').textContent = '—';
+  document.getElementById('lot-hint').textContent = '日付・圃場を入力すると自動推定';
+  updateDerived();
+}
+
+// ─── レンダリング ─────────────────────────────────────────────────────────────
+function render() {
+  renderStats();
+  renderFilters();
+  renderList();
+}
+
+function renderStats() {
+  const rs = records.filter(r => r.harvest_kg);
+  const totalH = round1(rs.reduce((a,r) => a + (r.harvest_kg||0), 0));
+  const totalP = round1(rs.filter(r=>r.product_kg).reduce((a,r) => a + (r.product_kg||0), 0));
+  const withYield = rs.filter(r => r.harvest_kg && r.product_kg);
+  const avgYield = withYield.length
+    ? round1(withYield.reduce((a,r) => a + r.product_kg/r.harvest_kg*100, 0) / withYield.length)
+    : null;
+
+  document.getElementById('s-count').innerHTML   = records.length;
+  document.getElementById('s-harvest').innerHTML = totalH + '<span style="font-size:11px;color:var(--text3)">kg</span>';
+  document.getElementById('s-product').innerHTML = totalP + '<span style="font-size:11px;color:var(--text3)">kg</span>';
+  document.getElementById('s-yield').innerHTML   = (avgYield !== null ? avgYield : '—') + '<span style="font-size:11px;color:var(--text3)">%</span>';
+}
+
+function renderFilters() {
+  const fields = ['all', ...new Set(records.map(r => r.field))];
+  document.getElementById('filter-row').innerHTML = fields.map(f =>
+    `<button class="filter-btn ${f===activeFilter?'active':''}" onclick="setFilter('${f}')">${f==='all'?'すべて':f}</button>`
+  ).join('');
+}
+
+function setFilter(f) {
+  activeFilter = f;
+  renderFilters();
+  renderList();
+}
+
+function renderList() {
+  const filtered = activeFilter === 'all'
+    ? records
+    : records.filter(r => r.field === activeFilter);
+
+  const el = document.getElementById('rec-list');
+  if (!filtered.length) {
+    el.innerHTML = '<div class="empty">記録がありません</div>';
+    return;
+  }
+
+  el.innerHTML = filtered.map(r => {
+    const d = calcDerived(r);
+    const isEditing = r.id === editingId;
+    const yieldClass = d.yield_pct === null ? '' : d.yield_pct >= 70 ? 'good' : d.yield_pct >= 50 ? '' : 'warn';
+    const cardStyle = isEditing
+      ? 'border-color:var(--accent2);background:var(--bg2);'
+      : '';
+    return `
+    <div class="rec-card" style="${cardStyle}" onclick="editRecord('${r.id}')">
+      <div class="rec-head">
+        <span class="rec-date">${isEditing ? '✎ ' : ''}${r.date}${r.harvest_time ? ' '+r.harvest_time : ''}</span>
+        <span class="rec-field">${r.field}</span>
+        ${r.lot_id ? `<span class="rec-lot">${r.lot_id.replace('LOT-2026-','')}</span>` : ''}
+        ${isEditing
+          ? `<button class="del-btn" style="color:var(--text2);border-color:var(--border2);" onclick="event.stopPropagation();cancelEdit()">取消</button>`
+          : `<button class="del-btn" onclick="event.stopPropagation();delRecord('${r.id}')">✕</button>`
+        }
+      </div>
+      <div class="rec-nums">
+        <div class="rec-num">
+          <div class="rec-num-v">${r.cases || '—'}</div>
+          <div class="rec-num-l">ケース</div>
+        </div>
+        <div class="rec-num">
+          <div class="rec-num-v">${r.harvest_kg || '—'}</div>
+          <div class="rec-num-l">収穫 kg</div>
+        </div>
+        <div class="rec-num">
+          <div class="rec-num-v">${r.product_kg ?? '—'}</div>
+          <div class="rec-num-l">製品 kg</div>
+        </div>
+        <div class="rec-num">
+          <div class="rec-num-v" style="font-size:10px;">${r.primary_worker || r.workers || '—'}</div>
+          <div class="rec-num-l">主作業者</div>
+        </div>
+      </div>
+      <div class="rec-derived">
+        <div class="rd"><span class="rd-l">廃棄 </span><span class="rd-v ${yieldClass}">${d.discard_kg !== null ? d.discard_kg+'kg' : '—'}</span></div>
+        <div class="rd"><span class="rd-l">歩留まり </span><span class="rd-v ${yieldClass}">${d.yield_pct !== null ? d.yield_pct+'%' : '—'}</span></div>
+        <div class="rd"><span class="rd-l">kg/ケース </span><span class="rd-v">${d.kg_per_case !== null ? d.kg_per_case+'kg' : '—'}</span></div>
+        ${r.discard_cases ? `<div class="rd"><span class="rd-l">廃棄ケース </span><span class="rd-v">${r.discard_cases}箱</span></div>` : ''}
+      </div>
+      ${r.notes ? `<div class="rec-notes">${r.notes}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ─── エクスポート ─────────────────────────────────────────────────────────────
+function _download(text, fname) {
+  const blob = new Blob([text], {type:'application/json'});
+  const a = document.createElement('a');
+  a.download = fname;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.getElementById('eout').value = text;
+  updateSaveStatus('💾');
+  toast(`⬇ ${fname}`);
+}
+
+function dlJson() {
+  const today = new Date().toISOString().slice(0,10);
+  _download(JSON.stringify(records, null, 2), `nanaka_harvest_${today}.json`);
+}
+
+async function saveToGist() {
+  if (!GIST_TOKEN || !GIST_ID) { toast('⚠ GIST設定が未完了です'); return; }
+  const btn = document.querySelector('button[onclick="saveToGist()"]');
+  btn.textContent = '☁ 保存中...'; btn.disabled = true;
+  try {
+    const content = JSON.stringify(records, null, 2);
+    const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+      method: 'PATCH',
+      headers: {
+        'Authorization': `Bearer ${GIST_TOKEN}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({ files: { 'nanaka_harvest_records.json': { content } } })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    document.getElementById('eout').value = content;
+    updateSaveStatus('☁');
+    toast('☁ Gistに保存しました');
+  } catch(e) {
+    toast(`⚠ 保存失敗: ${e.message}`);
+  } finally {
+    btn.textContent = '☁ Gistに保存'; btn.disabled = false;
+  }
+}
+
+function updateSaveStatus(icon) {
+  const now = new Date();
+  const hm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const label = icon === '☁' ? '☁ クラウド保存' : '💾 ローカル保存';
+  document.getElementById('save-status').textContent = `${label} ${hm}`;
+}
+
+// ─── トースト ─────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ─── 初期化 ───────────────────────────────────────────────────────────────────
+// 収穫時刻セレクト初期化（30分刻み 5:00〜20:30）
+const tSel = document.getElementById('f-harvest-time');
+for (let m = 5*60; m <= 20*60+30; m += 30) {
+  const o = document.createElement('option');
+  o.value = o.textContent = m2t(m);
+  tSel.appendChild(o);
+}
+
+// 日付・圃場変更でロット自動推定
+document.getElementById('f-date').addEventListener('change', onDateOrFieldChange);
+document.getElementById('f-field').addEventListener('change', onDateOrFieldChange);
+
+load();
+const today = new Date();
+const y  = today.getFullYear();
+const mo = String(today.getMonth()+1).padStart(2,'0');
+const d  = String(today.getDate()).padStart(2,'0');
+document.getElementById('f-date').value = `${y}-${mo}-${d}`;
+render();
+</script>
+</body>
+</html>

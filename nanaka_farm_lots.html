@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ナナカファーム 栽培ロット管理</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eeedea;
+    --text: #1a1a18; --text2: #5a5a56; --text3: #9a9a96;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2c;
+      --text: #e8e6e0; --text2: #a0a09a; --text3: #60605c;
+      --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.16);
+    }
+  }
+  body { font-family: -apple-system,'Hiragino Sans','Yu Gothic UI',sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+
+  header { padding:10px 20px; border-bottom:0.5px solid var(--border2); display:flex; align-items:center; gap:12px; background:var(--bg); position:sticky; top:0; z-index:100; }
+  header h1 { font-size:14px; font-weight:500; color:var(--text2); }
+  .hbadge { font-size:11px; padding:2px 8px; border-radius:20px; background:var(--bg2); color:var(--text3); border:0.5px solid var(--border); }
+  .updated { margin-left:auto; font-size:11px; color:var(--text3); }
+
+  .wrap { max-width:1100px; margin:0 auto; padding:16px 20px; }
+
+  /* ── 統計バー ── */
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:20px; }
+  .stat-card { background:var(--bg2); border-radius:var(--radius); padding:12px 14px; border:0.5px solid var(--border); }
+  .stat-n { font-size:22px; font-weight:500; color:var(--text); }
+  .stat-l { font-size:10px; color:var(--text3); margin-top:2px; }
+
+  /* ── ガントチャート ── */
+  .gantt-wrap { background:var(--bg2); border-radius:var(--radius); border:0.5px solid var(--border); padding:14px; margin-bottom:20px; overflow-x:auto; }
+  .gantt-title { font-size:11px; font-weight:500; color:var(--text2); margin-bottom:10px; }
+  .gantt { display:grid; gap:5px; min-width:700px; }
+  .gantt-header { display:grid; grid-template-columns:140px 1fr; gap:0; }
+  .month-row { display:flex; }
+  .month-cell { flex:1; font-size:9px; color:var(--text3); text-align:center; border-left:0.5px solid var(--border); padding:2px 0; }
+  .gantt-row { display:grid; grid-template-columns:140px 1fr; align-items:center; gap:0; min-height:26px; }
+  .gantt-label { font-size:10px; color:var(--text2); padding-right:8px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gantt-bar-wrap { position:relative; height:20px; display:flex; align-items:center; }
+  .gantt-bar { position:absolute; height:16px; border-radius:3px; display:flex; align-items:center; padding:0 5px; font-size:9px; font-weight:500; white-space:nowrap; overflow:hidden; }
+  .today-line { position:absolute; top:0; bottom:0; width:1px; background:#e24b4a; opacity:0.7; z-index:10; }
+
+  /* ── ロットカード ── */
+  .section-title { font-size:11px; font-weight:500; color:var(--text2); margin-bottom:10px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .card { background:var(--bg); border:0.5px solid var(--border2); border-radius:var(--radius); padding:14px; transition:box-shadow 0.1s; }
+  .card:hover { box-shadow:0 2px 12px rgba(0,0,0,0.08); }
+  .card-head { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
+  .crop-icon { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .card-titles { flex:1; min-width:0; }
+  .card-crop { font-size:14px; font-weight:500; color:var(--text); }
+  .card-loc  { font-size:11px; color:var(--text2); margin-top:1px; }
+  .status-badge { font-size:10px; font-weight:500; padding:2px 8px; border-radius:12px; white-space:nowrap; flex-shrink:0; }
+  .card-body { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-bottom:10px; }
+  .field { }
+  .field-l { font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px; }
+  .field-v { font-size:11px; color:var(--text); }
+  .card-notes { font-size:10px; color:var(--text3); padding-top:8px; border-top:0.5px solid var(--border); line-height:1.6; }
+  .card-fude { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .fude-tag { font-size:9px; padding:2px 6px; background:var(--bg2); border-radius:10px; color:var(--text3); border:0.5px solid var(--border); }
+  .relation-row { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:10px; color:var(--text2); }
+  .rel-arrow { color:var(--text3); }
+
+  /* ── フィルター ── */
+  .filters { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .filter-btn { font-size:11px; padding:4px 12px; border-radius:20px; border:0.5px solid var(--border2); background:var(--bg); color:var(--text2); cursor:pointer; transition:all 0.1s; }
+  .filter-btn.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+
+  /* ── データ更新 ── */
+  .reload-hint { font-size:10px; color:var(--text3); margin-top:20px; padding-top:12px; border-top:0.5px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 ナナカファーム 栽培ロット管理</h1>
+  <span class="hbadge">プランB 2026</span>
+  <span class="updated" id="updated-at"></span>
+</header>
+
+<div class="wrap">
+  <!-- 統計 -->
+  <div class="stats" id="stats"></div>
+
+  <!-- ガントチャート -->
+  <div class="gantt-wrap">
+    <div class="gantt-title">2026年 作付けタイムライン</div>
+    <div class="gantt" id="gantt"></div>
+  </div>
+
+  <!-- フィルター -->
+  <div class="filters" id="filters"></div>
+
+  <!-- カード一覧 -->
+  <div class="section-title" id="cards-title">全ロット</div>
+  <div class="cards" id="cards"></div>
+
+  <div class="reload-hint">
+    データはNeo4jから取得後にこのHTMLに埋め込まれています。<br>
+    最新のデータに更新するには <code>nanaka_farm_pipeline.py --export-lots</code> を実行してください。
+  </div>
+</div>
+
+<script>
+// ─── データ（Neo4jから取得・埋め込み済み） ────────────────────────────────
+const LOTS = [
+  {
+    lot_id: 'LOT-2026-KURESON-KM-01',
+    crop: 'クレソン', icon: '🥬', location: '熊本市',
+    area_a: null, status: '栽培中', plan: 'B', season: '2026秋冬春',
+    sowing: '2025-09-20', transplant: '2025-10-30',
+    harvest_start: '2025-12-01', harvest_end: '2026-04-30',
+    rotation: 3,
+    notes: 'クレソン跡地に夏野菜（かぼちゃ等）を後作。3ヶ月ごと植え替え。',
+    fude: [],
+    next: ['かぼちゃ等'], prev: []
+  },
+  {
+    lot_id: 'LOT-2026-KURESON-KJ-01',
+    crop: 'クレソン', icon: '🥬', location: '久住',
+    area_a: 300, status: '育苗中', plan: 'B', season: '2026春夏秋',
+    sowing: '2026-03-15', transplant: '2026-04-15',
+    harvest_start: '2026-05-30', harvest_end: '2026-12-30',
+    rotation: 2,
+    notes: '2〜3ヶ月ごと植え替え（雑草対策）。植替②7/15、植替③10/1。',
+    fude: ['花園_じょうどうじ_07','花園_じょうどうじ_08','花園_じょうどうじ_09'],
+    next: [], prev: []
+  },
+  {
+    lot_id: 'LOT-2026-KONEGI-KM-01',
+    crop: '小ねぎ', icon: '🌿', location: '熊本市 10a畑',
+    area_a: 10, status: '計画中', plan: 'B', season: '2026春夏',
+    sowing: '2026-04-01', transplant: null,
+    harvest_start: '2026-05-15', harvest_end: '2026-07-30',
+    rotation: null,
+    notes: '播種〜収穫約45日。順次播種。後作はねぎ苗。',
+    fude: [],
+    next: ['ねぎ苗'], prev: []
+  },
+  {
+    lot_id: 'LOT-2026-KABOCHA-KM-01',
+    crop: 'かぼちゃ等', icon: '🎃', location: '熊本市 クレソン跡 10a',
+    area_a: 10, status: '計画中', plan: 'B', season: '2026夏秋',
+    sowing: '2026-04-15', transplant: '2026-05-15',
+    harvest_start: '2026-08-01', harvest_end: '2026-10-31',
+    rotation: null,
+    notes: 'ポット育苗→定植→7/15圃場移動。根圏制限栽培。ズッキーニ・とうがらし含む。',
+    fude: [],
+    next: [], prev: ['クレソン']
+  },
+  {
+    lot_id: 'LOT-2026-SUIZENJI-KJ-01',
+    crop: '水前寺菜', icon: '🌾', location: '久住 特殊水田',
+    area_a: 90, status: '計画中', plan: 'B', season: '2026夏',
+    sowing: null, transplant: '2026-05-01',
+    harvest_start: '2026-06-01', harvest_end: '2026-09-30',
+    rotation: null,
+    notes: '高温対策作物。特殊水田環境での栽培。',
+    fude: ['久住_くぼ_17','久住_くぼ_18'],
+    next: [], prev: []
+  },
+  {
+    lot_id: 'LOT-2026-KUUSINSAI-KJ-01',
+    crop: '空芯菜', icon: '🌱', location: '久住 特殊水田',
+    area_a: 90, status: '計画中', plan: 'B', season: '2026夏',
+    sowing: null, transplant: '2026-05-01',
+    harvest_start: '2026-06-01', harvest_end: '2026-09-30',
+    rotation: null,
+    notes: '高温対策作物。特殊水田環境での栽培。',
+    fude: ['久住_くぼ_17','久住_くぼ_18'],
+    next: [], prev: []
+  },
+  {
+    lot_id: 'LOT-2026-NEGINAE-KM-01',
+    crop: 'ねぎ苗', icon: '🌿', location: '熊本市 10a畑（後作）',
+    area_a: 10, status: '計画中', plan: 'B', season: '2026秋',
+    sowing: null, transplant: '2026-07-01',
+    harvest_start: '2026-09-15', harvest_end: '2026-10-30',
+    rotation: null,
+    notes: '小ねぎの後作。',
+    fude: [],
+    next: [], prev: ['小ねぎ']
+  },
+];
+
+// ─── ステータス設定 ───────────────────────────────────────────────────────
+const STATUS_CFG = {
+  '栽培中':  { bg:'#e1f5ee', color:'#0f6e56', border:'#5dcaa5' },
+  '育苗中':  { bg:'#e6f1fb', color:'#185fa5', border:'#85b7eb' },
+  '播種済み':{ bg:'#faeeda', color:'#854f0b', border:'#ef9f27' },
+  '計画中':  { bg:'#f1efe8', color:'#5f5e5a', border:'#b4b2a9' },
+};
+const CROP_COLORS = {
+  'クレソン': '#1D9E75',
+  '小ねぎ':   '#639922',
+  'ねぎ苗':   '#5A8A1A',
+  'かぼちゃ等':'#BA7517',
+  '水前寺菜': '#534AB7',
+  '空芯菜':   '#378ADD',
+};
+
+// ─── ユーティリティ ───────────────────────────────────────────────────────
+const today = new Date();
+const YEAR_START = new Date('2026-01-01');
+const YEAR_END   = new Date('2026-12-31');
+const TOTAL_DAYS = (YEAR_END - YEAR_START) / 86400000 + 1;
+
+function dayOffset(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  return Math.max(0, Math.min(TOTAL_DAYS, (d - YEAR_START) / 86400000));
+}
+function pct(dateStr) {
+  const off = dayOffset(dateStr);
+  return off === null ? null : Math.max(0, Math.min(100, off / TOTAL_DAYS * 100));
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  const d = new Date(s);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+function daysLeft(s) {
+  if (!s) return null;
+  const diff = Math.ceil((new Date(s) - today) / 86400000);
+  return diff;
+}
+
+// ─── 統計 ────────────────────────────────────────────────────────────────
+function renderStats() {
+  const total = LOTS.length;
+  const active = LOTS.filter(l => l.status === '栽培中' || l.status === '育苗中' || l.status === '播種済み').length;
+  const totalArea = LOTS.reduce((a,l) => a + (l.area_a||0), 0);
+  const crops = [...new Set(LOTS.map(l=>l.crop))].length;
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat-card"><div class="stat-n">${total}</div><div class="stat-l">総ロット数</div></div>
+    <div class="stat-card"><div class="stat-n">${active}</div><div class="stat-l">進行中</div></div>
+    <div class="stat-card"><div class="stat-n">${totalArea}<span style="font-size:14px;color:var(--text3)">a</span></div><div class="stat-l">登録面積合計</div></div>
+    <div class="stat-card"><div class="stat-n">${crops}</div><div class="stat-l">作物種類</div></div>
+  `;
+  document.getElementById('updated-at').textContent = `更新: ${today.getFullYear()}/${today.getMonth()+1}/${today.getDate()}`;
+}
+
+// ─── ガントチャート ───────────────────────────────────────────────────────
+function renderGantt() {
+  const todayPct = Math.max(0, Math.min(100, (today - YEAR_START) / (YEAR_END - YEAR_START) * 100));
+  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+  let html = `
+    <div class="gantt-header">
+      <div></div>
+      <div class="month-row">
+        ${months.map(m=>`<div class="month-cell">${m}</div>`).join('')}
+      </div>
+    </div>`;
+
+  LOTS.forEach(lot => {
+    const c = CROP_COLORS[lot.crop] || '#888780';
+    const p1 = pct(lot.sowing || lot.transplant);
+    const p2 = pct(lot.harvest_start);
+    const p3 = pct(lot.harvest_end);
+
+    let bars = '';
+    // 育苗/準備期間
+    if (lot.sowing && lot.transplant) {
+      const ps = pct(lot.sowing), pe = pct(lot.transplant);
+      if (ps !== null && pe !== null && pe > ps) {
+        bars += `<div class="gantt-bar" style="left:${ps}%;width:${pe-ps}%;background:${c}33;color:${c};border:0.5px solid ${c}88;">育苗</div>`;
+      }
+    }
+    // 栽培・収穫期間
+    if (lot.harvest_start && lot.harvest_end) {
+      const hs = Math.max(0, pct(lot.harvest_start));
+      const he = Math.min(100, pct(lot.harvest_end));
+      if (he > hs) {
+        bars += `<div class="gantt-bar" style="left:${hs}%;width:${he-hs}%;background:${c}99;color:#fff;">${lot.crop}</div>`;
+      }
+    }
+
+    html += `
+      <div class="gantt-row">
+        <div class="gantt-label" title="${lot.lot_id}">${lot.crop}（${lot.location.replace(' 特殊水田','').replace(' 10a畑','').replace(' 10a畑（後作）','')}）</div>
+        <div class="gantt-bar-wrap">
+          <div class="today-line" style="left:${todayPct}%"></div>
+          ${bars}
+        </div>
+      </div>`;
+  });
+
+  document.getElementById('gantt').innerHTML = html;
+}
+
+// ─── フィルター ───────────────────────────────────────────────────────────
+let activeFilter = 'all';
+function renderFilters() {
+  const statuses = ['all', ...new Set(LOTS.map(l=>l.status))];
+  document.getElementById('filters').innerHTML = statuses.map(s =>
+    `<button class="filter-btn ${s===activeFilter?'active':''}" onclick="setFilter('${s}')">${s==='all'?'すべて':s}</button>`
+  ).join('');
+}
+function setFilter(s) {
+  activeFilter = s;
+  renderFilters();
+  renderCards();
+}
+
+// ─── カード ───────────────────────────────────────────────────────────────
+function renderCards() {
+  const filtered = activeFilter === 'all' ? LOTS : LOTS.filter(l => l.status === activeFilter);
+  document.getElementById('cards-title').textContent = `${activeFilter === 'all' ? '全' : activeFilter} ロット（${filtered.length}件）`;
+
+  document.getElementById('cards').innerHTML = filtered.map(lot => {
+    const sc = STATUS_CFG[lot.status] || STATUS_CFG['計画中'];
+    const c  = CROP_COLORS[lot.crop] || '#888780';
+    const dl = daysLeft(lot.harvest_start);
+    const dlText = dl === null ? '—' : dl < 0 ? '収穫中' : `${dl}日後`;
+
+    const fudeTags = lot.fude.length
+      ? `<div class="card-fude">${lot.fude.map(f=>`<span class="fude-tag">${f}</span>`).join('')}</div>` : '';
+
+    const relRow = (lot.next.length || lot.prev.length)
+      ? `<div class="relation-row">
+          ${lot.prev.length ? `<span style="color:var(--text3)">${lot.prev.join('・')}</span><span class="rel-arrow">→</span>` : ''}
+          <span style="font-weight:500">${lot.crop}</span>
+          ${lot.next.length ? `<span class="rel-arrow">→</span><span style="color:var(--text3)">${lot.next.join('・')}</span>` : ''}
+         </div>` : '';
+
+    return `
+    <div class="card">
+      <div class="card-head">
+        <div class="crop-icon" style="background:${c}22;">${lot.icon}</div>
+        <div class="card-titles">
+          <div class="card-crop">${lot.crop}</div>
+          <div class="card-loc">${lot.location}${lot.area_a ? ' · '+lot.area_a+'a' : ''}</div>
+        </div>
+        <span class="status-badge" style="background:${sc.bg};color:${sc.color};border:0.5px solid ${sc.border}">${lot.status}</span>
+      </div>
+      <div class="card-body">
+        <div class="field">
+          <div class="field-l">播種</div>
+          <div class="field-v">${fmtDate(lot.sowing)}</div>
+        </div>
+        <div class="field">
+          <div class="field-l">定植</div>
+          <div class="field-v">${fmtDate(lot.transplant)}</div>
+        </div>
+        <div class="field">
+          <div class="field-l">収穫開始</div>
+          <div class="field-v" style="color:${CROP_COLORS[lot.crop]||'var(--text)'}">${fmtDate(lot.harvest_start)} <span style="font-size:10px;color:var(--text3)">${dlText}</span></div>
+        </div>
+        <div class="field">
+          <div class="field-l">収穫終了</div>
+          <div class="field-v">${fmtDate(lot.harvest_end)}</div>
+        </div>
+        ${lot.rotation ? `
+        <div class="field" style="grid-column:1/-1">
+          <div class="field-l">植え替えサイクル</div>
+          <div class="field-v">${lot.rotation}ヶ月ごと</div>
+        </div>` : ''}
+      </div>
+      ${fudeTags}
+      ${relRow}
+      ${lot.notes ? `<div class="card-notes">${lot.notes}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ─── 初期化 ───────────────────────────────────────────────────────────────
+renderStats();
+renderGantt();
+renderFilters();
+renderCards();
+</script>
+</body>
+</html>

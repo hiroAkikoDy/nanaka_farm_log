@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ナナカファーム 農作業日報</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f4f0;
+    --bg3: #eeedea;
+    --text: #1a1a18;
+    --text2: #5a5a56;
+    --text3: #9a9a96;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.2);
+    --accent: #1D9E75;
+    --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2c;
+      --text: #e8e6e0;
+      --text2: #a0a09a;
+      --text3: #60605c;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.18);
+    }
+  }
+
+  body {
+    font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--bg);
+    border-bottom: 0.5px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header h1 { font-size: 14px; font-weight: 500; color: var(--text2); }
+  .nav-btn {
+    background: none; border: 0.5px solid var(--border2); color: var(--text);
+    padding: 4px 10px; border-radius: var(--radius); cursor: pointer; font-size: 14px;
+  }
+  .nav-btn:hover { background: var(--bg2); }
+  #dpick {
+    font-size: 14px; font-weight: 500; border: none; background: transparent;
+    color: var(--text); cursor: pointer; font-family: inherit;
+  }
+  #dow { font-size: 12px; color: var(--text3); }
+  #dstat { margin-left: auto; font-size: 12px; color: var(--text2); }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 0;
+    height: calc(100vh - 45px);
+  }
+
+  /* ── タイムライン ── */
+  .tl-wrap {
+    overflow-y: auto;
+    border-right: 0.5px solid var(--border);
+    padding: 8px 0;
+  }
+  .tl-hint {
+    font-size: 10px; color: var(--text3);
+    padding: 0 12px 6px; font-family: monospace;
+  }
+  .tl-slot {
+    display: flex; height: 22px; cursor: pointer;
+    align-items: stretch;
+    border-bottom: 0.5px dashed var(--border);
+  }
+  .tl-slot.major { border-bottom: 0.5px solid var(--border2); }
+  .tl-slot:hover .sb { background: var(--bg2); }
+  .slot-lbl {
+    width: 44px; flex-shrink: 0; font-size: 10px; font-family: monospace;
+    color: var(--text3); display: flex; align-items: center; padding-left: 8px;
+  }
+  .sb { flex: 1; display: flex; align-items: center; transition: background 0.1s; }
+  .bl {
+    flex: 1; height: 18px; display: flex; align-items: center;
+    padding: 0 6px; font-size: 10px; font-weight: 500;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border-radius: 2px; cursor: pointer; margin: 0 2px;
+  }
+  .bl.cap { border-radius: 3px 3px 0 0; height: 20px; }
+  .bl.bot { border-radius: 0 0 3px 3px; }
+  .bl.only { border-radius: 3px; }
+  .bl.mid { height: 22px; border-radius: 0; margin-top: -1px; }
+
+  /* ── サイドパネル ── */
+  .side {
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .fg { margin-bottom: 8px; }
+  .fl {
+    font-size: 10px; color: var(--text3); display: block;
+    margin-bottom: 3px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  select, textarea, input[type="text"] {
+    width: 100%; font-size: 12px; padding: 5px 8px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); font-family: inherit;
+    outline: none;
+  }
+  select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { height: 44px; resize: none; }
+  .abtn {
+    width: 100%; padding: 7px; font-size: 12px; font-weight: 500;
+    border: 0.5px solid var(--accent); background: var(--accent);
+    color: #fff; border-radius: var(--radius); cursor: pointer;
+    margin-bottom: 14px; transition: opacity 0.15s;
+  }
+  .abtn:hover { opacity: 0.85; }
+  .sec-title { font-size: 11px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+
+  /* ── セッションリスト ── */
+  .sli {
+    display: flex; gap: 6px; align-items: flex-start;
+    padding: 5px 0; border-bottom: 0.5px solid var(--border);
+  }
+  .sdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .sli-info { flex: 1; min-width: 0; }
+  .sli-main { font-size: 11px; font-weight: 500; color: var(--text); }
+  .sli-sub  { font-size: 10px; color: var(--text2); }
+  .dbtn {
+    flex-shrink: 0; font-size: 10px; color: var(--text3); cursor: pointer;
+    padding: 1px 5px; border-radius: 3px; border: 0.5px solid transparent;
+    background: none; transition: all 0.1s;
+  }
+  .dbtn:hover { border-color: #e24b4a; color: #e24b4a; background: #fcebeb; }
+
+  /* ── エクスポートエリア ── */
+  .exp-area {
+    border-top: 0.5px solid var(--border);
+    padding-top: 12px;
+    margin-top: 8px;
+  }
+  .exp-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .exp-btn {
+    font-size: 11px; padding: 4px 10px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text); cursor: pointer;
+    transition: background 0.1s;
+  }
+  .exp-btn:hover { background: var(--bg2); }
+  .exp-btn.dl { border-color: var(--accent); color: var(--accent); }
+  #eout {
+    width: 100%; height: 90px; font-size: 10px; font-family: monospace;
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 7px; color: var(--text2);
+    resize: vertical;
+  }
+
+  /* ── 統計バー ── */
+  .stats-bar {
+    display: flex; gap: 12px; margin-bottom: 12px;
+    padding: 8px 10px; background: var(--bg2);
+    border-radius: var(--radius); border: 0.5px solid var(--border);
+  }
+  .stat { text-align: center; flex: 1; }
+  .stat-n { font-size: 16px; font-weight: 500; color: var(--text); }
+  .stat-l { font-size: 9px; color: var(--text3); margin-top: 1px; }
+
+  /* ── 通知トースト ── */
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(60px);
+    background: var(--text); color: var(--bg); padding: 8px 16px;
+    border-radius: 20px; font-size: 12px; transition: transform 0.25s ease;
+    pointer-events: none; z-index: 999; white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  .empty { font-size: 11px; color: var(--text3); padding: 6px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 ナナカファーム</h1>
+  <button class="nav-btn" onclick="chgDate(-1)">←</button>
+  <input type="date" id="dpick" onchange="setDate(this.value)">
+  <span id="dow"></span>
+  <span id="dstat"></span>
+</header>
+
+<div class="main">
+  <!-- タイムライン -->
+  <div class="tl-wrap">
+    <div class="tl-hint">スロットをクリックして開始時刻を設定</div>
+    <div id="tl"></div>
+  </div>
+
+  <!-- サイドパネル -->
+  <div class="side">
+    <!-- 入力フォーム -->
+    <div class="fg" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div>
+        <label class="fl">開始</label>
+        <select id="ss"></select>
+      </div>
+      <div>
+        <label class="fl">終了</label>
+        <select id="se"></select>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="fl">作業内容</label>
+      <select id="st">
+        <option value="">選択...</option>
+        <optgroup label="── 栽培管理">
+        <option>見回り</option><option>観察</option><option>水管理</option>
+        <option>除草剤散布</option><option>草刈り</option><option>中耕</option>
+        <option>施肥</option><option>農薬散布</option></optgroup>
+        <optgroup label="── 定植・播種">
+        <option>田植え</option><option>定植</option><option>播種</option></optgroup>
+        <optgroup label="── 収穫・出荷調整">
+        <option>収穫</option><option>稲刈り</option><option>調整</option>
+        <option>洗浄</option><option>袋詰め</option><option>荷造り</option><option>箱詰め</option></optgroup>
+        <optgroup label="── 機械・設備">
+        <option>機械整備</option></optgroup>
+        <optgroup label="── 出荷・販売">
+        <option>出荷</option><option>直売</option><option>配送</option></optgroup>
+        <optgroup label="── 事務・管理">
+        <option>資料準備</option><option>資材購入</option>
+        <option>ミーティング</option><option>会議・打ち合わせ</option><option>事務作業</option></optgroup>
+        <optgroup label="── 準備・段取り">
+        <option>見回り準備</option><option>水管理準備</option><option>除草準備</option>
+        <option>施肥準備</option><option>農薬散布準備</option>
+        <option>田植え準備</option><option>定植準備</option><option>播種準備</option>
+        <option>収穫準備</option><option>出荷準備</option><option>機械整備準備</option><option>調整準備</option></optgroup>
+        <optgroup label="── 休憩・移動">
+        <option>休憩</option><option>昼食</option><option>移動</option></optgroup>
+        <optgroup label="── その他">
+        <option>その他</option></optgroup>
+      </select>
+    </div>
+    <div class="fg">
+      <label class="fl">場所</label>
+      <div id="field-filters" style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:5px;">
+        <label style="font-size:10px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--text2);">
+          <input type="checkbox" class="ff" data-group="suiden" checked onchange="filterFields()"> 水田
+        </label>
+        <label style="font-size:10px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--text2);">
+          <input type="checkbox" class="ff" data-group="kureson" checked onchange="filterFields()"> クレソン畑
+        </label>
+        <label style="font-size:10px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--text2);">
+          <input type="checkbox" class="ff" data-group="hata" checked onchange="filterFields()"> 畑
+        </label>
+        <label style="font-size:10px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--text2);">
+          <input type="checkbox" class="ff" data-group="house" checked onchange="filterFields()"> ハウス
+        </label>
+        <label style="font-size:10px;display:flex;align-items:center;gap:3px;cursor:pointer;color:var(--text2);">
+          <input type="checkbox" class="ff" data-group="other" checked onchange="filterFields()"> その他
+        </label>
+      </div>
+      <select id="sf" onchange="autoCrop(this.value)">
+        <option value="">未設定</option>
+        <optgroup label="🌾 水田 ── 成道寺谷" data-group="suiden">
+        <option>成道寺谷１</option><option>成道寺谷２</option><option>成道寺谷３</option>
+        <option>成道寺谷４</option><option>成道寺谷５</option><option>成道寺谷６</option>
+        <option>成道寺谷７</option><option>成道寺谷８</option></optgroup>
+        <optgroup label="🌾 水田 ── あなじぞう" data-group="suiden">
+        <option>あなじぞう_01</option><option>あなじぞう_02</option><option>あなじぞう_15</option></optgroup>
+        <optgroup label="🌾 水田 ── おちょうず" data-group="suiden">
+        <option>おちょうず_01</option><option>おちょうず_02</option><option>おちょうず_03</option></optgroup>
+        <optgroup label="🌾 水田 ── きたじま" data-group="suiden">
+        <option>きたじま_05</option><option>きたじま_06</option></optgroup>
+        <optgroup label="🌾 水田 ── ながまち" data-group="suiden">
+        <option>ながまち_10</option><option>ながまち_11</option><option>ながまち_12</option></optgroup>
+        <optgroup label="🌾 水田 ── くぼ（久住）" data-group="suiden">
+        <option>くぼ_17</option><option>くぼ_18</option></optgroup>
+        <optgroup label="🥬 クレソン畑" data-group="kureson">
+        <option>クレソン圃場A</option><option>クレソン圃場B</option></optgroup>
+        <optgroup label="🌿 畑 ── おちょうず" data-group="hata">
+        <option>おちょうず_04</option></optgroup>
+        <optgroup label="🏠 はたのはらハウス" data-group="house">
+        <option>はたのはらハウス_16</option></optgroup>
+        <optgroup label="📍 その他" data-group="other">
+        <option>農機具小屋</option><option>事務所</option>
+        <option>直売所</option><option>圃場外</option></optgroup>
+      </select>
+    </div>
+    <div class="fg">
+      <label class="fl">作物</label>
+      <input type="text" id="sc" placeholder="米 / クレソン / パクチー など">
+    </div>
+    <div class="fg">
+      <label class="fl">作業者</label>
+      <input type="text" id="sw" placeholder="ひろあき" value="ひろあき">
+    </div>
+    <div class="fg">
+      <label class="fl">メモ</label>
+      <textarea id="sn" placeholder="任意"></textarea>
+    </div>
+    <button id="abtn" class="abtn" onclick="addS()">＋ 追加</button>
+
+    <!-- 統計 -->
+    <div class="stats-bar" id="stats" style="display:none">
+      <div class="stat"><div class="stat-n" id="st-cnt">0</div><div class="stat-l">件</div></div>
+      <div class="stat"><div class="stat-n" id="st-hr">0h</div><div class="stat-l">合計</div></div>
+      <div class="stat"><div class="stat-n" id="st-type">—</div><div class="stat-l">最多作業</div></div>
+    </div>
+
+    <!-- セッションリスト -->
+    <div class="sec-title">本日の記録</div>
+    <div id="slist"></div>
+
+    <!-- エクスポート -->
+    <div class="exp-area">
+      <div class="sec-title">エクスポート</div>
+      <div class="exp-btns">
+        <button class="exp-btn" onclick="doEx('json')">JSON（当日）</button>
+        <button class="exp-btn" onclick="doEx('json-all')">JSON（全期間）</button>
+        <button class="exp-btn" onclick="doEx('cypher')">Neo4j Cypher</button>
+        <button class="exp-btn dl" onclick="dlJson()">⬇ DL（全期間）</button>
+      </div>
+      <textarea id="eout" readonly placeholder="エクスポート形式を選択..."></textarea>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── 定数 ─────────────────────────────────────────────────────────────────
+const TC = {
+  // 栽培管理
+  '見回り':'#1D9E75','観察':'#0F6E56','水管理':'#378ADD',
+  '除草剤散布':'#639922','草刈り':'#7AAA30','中耕':'#5A8A10',
+  '施肥':'#BA7517','農薬散布':'#D85A30',
+  // 定植・播種
+  '田植え':'#3B6D11','定植':'#5A8A1A','播種':'#0F6E56',
+  // 収穫・出荷調整
+  '収穫':'#854F0B','稲刈り':'#6B3D08',
+  '調整':'#4A9CC4','洗浄':'#6AAED4','袋詰め':'#EF9F27','荷造り':'#D4A020','箱詰め':'#C49010',
+  // 機械・設備
+  '機械整備':'#5F5E5A',
+  // 出荷・販売
+  '出荷':'#B8A050','直売':'#534AB7','配送':'#7F77DD',
+  // 事務・管理
+  '資料準備':'#888780','資材購入':'#A08060',
+  'ミーティング':'#D4537E','会議・打ち合わせ':'#C04070','事務作業':'#9A9A96',
+  // 準備・段取り（薄め統一）
+  '見回り準備':'#7BBFB0','水管理準備':'#7AADD4','除草準備':'#92B870',
+  '施肥準備':'#C4964A','農薬散布準備':'#D4826A',
+  '田植え準備':'#7AAA60','定植準備':'#8ABB70','播種準備':'#70A890',
+  '収穫準備':'#A07850','出荷準備':'#B8A050','機械整備準備':'#9A9894','調整準備':'#7AAED4',
+  // 休憩・移動
+  '休憩':'#C8C4B8','昼食':'#D4B896','移動':'#A8B4C4',
+  // その他
+  'その他':'#B4B2A9'
+};
+const DOW = ['日','月','火','水','木','金','土'];
+const STORAGE_KEY = 'nanaka_farm_sessions';
+
+// ─── ユーティリティ ───────────────────────────────────────────────────────
+const t2m = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const m2t = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const gc  = t => TC[t] || '#888780';
+const fmtDur = (s,e) => { const m=t2m(e)-t2m(s); return m<60?`${m}分`:`${Math.floor(m/60)}h${m%60?m%60+'m':''}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+
+// ─── ストレージ ───────────────────────────────────────────────────────────
+let state = { date: '', sessions: {}, editingId: null };
+
+function load() {
+  try { state.sessions = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+  catch { state.sessions = {}; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sessions));
+}
+function getSess() {
+  return (state.sessions[state.date] || []).slice().sort((a,b) => t2m(a.start)-t2m(b.start));
+}
+
+// ─── レンダリング ─────────────────────────────────────────────────────────
+const SLOTS = [];
+for (let m = 5*60; m <= 20*60+30; m += 30) SLOTS.push(m2t(m));
+
+function renderTL() {
+  const sess = getSess();
+  document.getElementById('tl').innerHTML = SLOTS.map(slot => {
+    const sm = t2m(slot), isH = slot.endsWith(':00');
+    const cov = sess.filter(s => sm >= t2m(s.start) && sm < t2m(s.end));
+    let inner = '';
+    if (cov.length === 0) {
+      inner = '';
+    } else if (cov.length === 1) {
+      // 従来通り1件表示
+      const s = cov[0], c = gc(s.task);
+      const isEditing = s.id === state.editingId;
+      const isF = sm === t2m(s.start), isL = sm + 30 >= t2m(s.end);
+      const cls = isF&&isL?'only': isF?'cap': isL?'bot': 'mid';
+      const lbl = isF ? (isEditing ? '✎ ' : '') + s.task + (s.field ? ' / '+s.field : '') : '';
+      const editStyle = isEditing
+        ? `background:${c}44;color:${c};border-left:3px solid ${c};outline:2px solid ${c};outline-offset:-1px;`
+        : `background:${c}22;color:${c};border-left:2px solid ${c};`;
+      inner = `<div class="bl ${cls}" style="${editStyle}flex:1;" onclick="editS(event,'${s.id}')">${lbl}</div>`;
+    } else {
+      // 複数セッションを横並びで表示
+      inner = cov.map(s => {
+        const c = gc(s.task);
+        const isEditing = s.id === state.editingId;
+        const isF = sm === t2m(s.start), isL = sm + 30 >= t2m(s.end);
+        const cls = isF&&isL?'only': isF?'cap': isL?'bot': 'mid';
+        // 複数時はラベルを短縮（開始行のみ作業名、作業者名を付加）
+        const worker = s.worker ? s.worker.split('、')[0].split(',')[0].trim() : '';
+        const lbl = isF ? s.task + (worker ? '·'+worker : '') : '';
+        const editStyle = isEditing
+          ? `background:${c}44;color:${c};border-left:3px solid ${c};outline:2px solid ${c};outline-offset:-1px;`
+          : `background:${c}22;color:${c};border-left:2px solid ${c};`;
+        return `<div class="bl ${cls}" style="${editStyle}flex:1;min-width:0;" onclick="editS(event,'${s.id}')">${lbl}</div>`;
+      }).join('');
+    }
+    return `<div class="tl-slot${isH?' major':''}" onclick="slotCk('${slot}',event)"><span class="slot-lbl">${isH?slot:''}</span><div class="sb" style="gap:2px;">${inner}</div></div>`;
+  }).join('');
+}
+
+function renderList() {
+  const sess = getSess();
+  const el = document.getElementById('slist');
+  const statsEl = document.getElementById('stats');
+
+  if (!sess.length) {
+    el.innerHTML = '<div class="empty">記録なし</div>';
+    statsEl.style.display = 'none';
+    document.getElementById('dstat').textContent = '';
+    return;
+  }
+
+  el.innerHTML = sess.map(s => {
+    const isEditing = s.id === state.editingId;
+    const rowStyle = isEditing ? 'background:var(--bg2);border-radius:4px;padding:5px 4px;' : 'padding:5px 0;';
+    return `<div class="sli" style="border-bottom:0.5px solid var(--border);${rowStyle}">
+      <span class="sdot" style="background:${gc(s.task)}${isEditing?';outline:2px solid '+gc(s.task)+';outline-offset:1px':''}"></span>
+      <div class="sli-info">
+        <div class="sli-main">${isEditing?'<span style="font-size:9px;color:var(--text3);">編集中</span> ':''}${s.task}${s.field?' @ '+s.field:''}${s.crop?' ['+s.crop+']':''}</div>
+        <div class="sli-sub">${s.start}–${s.end} (${fmtDur(s.start,s.end)}) · ${s.worker||'—'}${s.notes?' · '+s.notes:''}</div>
+      </div>
+      ${isEditing
+        ? `<button class="dbtn" onclick="cancelEdit()" style="color:var(--text2);border-color:var(--border2);">取消</button>`
+        : `<button class="dbtn" onclick="delS('${s.id}')">✕</button>`
+      }
+    </div>`;
+  }).join('');
+
+  // 統計
+  const tot = sess.reduce((a,s) => a + t2m(s.end) - t2m(s.start), 0);
+  const typeCnt = {};
+  sess.forEach(s => { typeCnt[s.task] = (typeCnt[s.task]||0) + (t2m(s.end)-t2m(s.start)); });
+  const topTask = Object.entries(typeCnt).sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+  document.getElementById('st-cnt').textContent = sess.length;
+  document.getElementById('st-hr').textContent  = tot<60?`${tot}m`:`${Math.floor(tot/60)}h${tot%60?tot%60+'m':''}`;
+  document.getElementById('st-type').textContent = topTask;
+  statsEl.style.display = 'flex';
+  document.getElementById('dstat').textContent = `合計 ${Math.floor(tot/60)}h${tot%60?tot%60+'m':''}`;
+}
+
+function render() { renderTL(); renderList(); }
+
+// ─── インタラクション ──────────────────────────────────────────────────────
+function slotCk(t, evt) {
+  if (evt.target.closest && evt.target.closest('.bl')) return;
+  document.getElementById('ss').value = t;
+  const nextM = Math.min(t2m(t)+60, t2m('21:00'));
+  document.getElementById('se').value = m2t(nextM);
+  document.getElementById('st').focus();
+}
+
+function addS() {
+  const start = document.getElementById('ss').value;
+  const end   = document.getElementById('se').value;
+  const task  = document.getElementById('st').value;
+  if (!task) { toast('作業内容を選択してください'); return; }
+  if (t2m(start) >= t2m(end)) { toast('終了は開始より後にしてください'); return; }
+  if (!state.sessions[state.date]) state.sessions[state.date] = [];
+
+  if (state.editingId) {
+    const idx = state.sessions[state.date].findIndex(s => s.id === state.editingId);
+    if (idx !== -1) {
+      state.sessions[state.date][idx] = {
+        id: state.editingId, start, end, task,
+        field:  document.getElementById('sf').value,
+        crop:   document.getElementById('sc').value,
+        worker: document.getElementById('sw').value.trim(),
+        notes:  document.getElementById('sn').value.trim()
+      };
+    }
+    state.editingId = null;
+    document.getElementById('abtn').textContent = '＋ 追加';
+    toast('更新しました');
+  } else {
+    state.sessions[state.date].push({
+      id: uid(), start, end, task,
+      field:  document.getElementById('sf').value,
+      crop:   document.getElementById('sc').value,
+      worker: document.getElementById('sw').value.trim(),
+      notes:  document.getElementById('sn').value.trim()
+    });
+    toast('追加しました');
+  }
+  document.getElementById('sn').value = '';
+  document.getElementById('st').value = '';
+  save(); render();
+}
+
+function delS(id) {
+  state.sessions[state.date] = (state.sessions[state.date]||[]).filter(s => s.id !== id);
+  if (!state.sessions[state.date].length) delete state.sessions[state.date];
+  save(); render();
+}
+
+function editS(evt, id) {
+  evt.stopPropagation();
+  const s = getSess().find(s => s.id === id);
+  if (!s) return;
+  document.getElementById('ss').value = s.start;
+  document.getElementById('se').value = s.end;
+  document.getElementById('st').value = s.task;
+  document.getElementById('sf').value = s.field;
+  document.getElementById('sc').value = s.crop || '';
+  document.getElementById('sw').value = s.worker || 'ひろあき';
+  document.getElementById('sn').value = s.notes;
+  state.editingId = id;
+  document.getElementById('abtn').textContent = '✎ 更新';
+  render(); // タイムライン上で編集中を強調表示
+  toast('編集中 — 変更後「更新」を押してください');
+}
+
+function cancelEdit() {
+  state.editingId = null;
+  document.getElementById('abtn').textContent = '＋ 追加';
+  document.getElementById('st').value = '';
+  document.getElementById('sc').value = '';
+  document.getElementById('sw').value = 'ひろあき';
+  document.getElementById('sn').value = '';
+  render();
+}
+
+function setDate(d) {
+  state.date = d;
+  document.getElementById('dpick').value = d;
+  const dt = new Date(d + 'T00:00:00');
+  document.getElementById('dow').textContent = DOW[dt.getDay()] + '曜日';
+  render();
+}
+
+function chgDate(delta) {
+  const dt = new Date(state.date + 'T00:00:00');
+  dt.setDate(dt.getDate() + delta);
+  const y = dt.getFullYear(), mo = String(dt.getMonth()+1).padStart(2,'0'), d = String(dt.getDate()).padStart(2,'0');
+  setDate(`${y}-${mo}-${d}`);
+}
+
+// ─── エクスポート ─────────────────────────────────────────────────────────
+function doEx(fmt) {
+  const out = document.getElementById('eout');
+  if (fmt === 'json') {
+    const obj = {}; if (state.sessions[state.date]) obj[state.date] = state.sessions[state.date];
+    out.value = JSON.stringify(obj, null, 2);
+    return;
+  }
+  if (fmt === 'json-all') {
+    out.value = JSON.stringify(state.sessions, null, 2);
+    return;
+  }
+  if (fmt === 'cypher') {
+    const lines = [
+      '// ナナカファーム 農作業日報 → Neo4j',
+      `// 生成: ${new Date().toISOString()}`, '',
+      'CREATE CONSTRAINT IF NOT EXISTS FOR (d:Date) REQUIRE d.date IS UNIQUE;',
+      'CREATE CONSTRAINT IF NOT EXISTS FOR (t:TaskType) REQUIRE t.name IS UNIQUE;',
+      'CREATE CONSTRAINT IF NOT EXISTS FOR (f:Field) REQUIRE f.name IS UNIQUE;', '',
+    ];
+    Object.entries(state.sessions).forEach(([date, ss]) => {
+      lines.push(`// === ${date} ===`);
+      ss.forEach(s => {
+        const dur = t2m(s.end) - t2m(s.start);
+        const pid = s.id.replace(/[^a-z0-9]/gi,'').slice(0,10);
+        lines.push(`MERGE (d_${pid}:Date {date:"${date}"})`);
+        lines.push(`MERGE (t_${pid}:TaskType {name:"${s.task}"})`);
+        if (s.field) lines.push(`MERGE (f_${pid}:Field {name:"${s.field}"})`);
+        const notes = s.notes ? `, notes:"${s.notes.replace(/"/g,"'")}"` : '';
+        lines.push(`CREATE (ws_${pid}:WorkSession {id:"${s.id}",date:"${date}",startTime:"${s.start}",endTime:"${s.end}",durationMin:${dur}${notes}})`);
+        lines.push(`CREATE (ws_${pid})-[:ON_DATE]->(d_${pid}), (ws_${pid})-[:TASK_TYPE]->(t_${pid})`);
+        if (s.field) lines.push(`CREATE (ws_${pid})-[:IN_FIELD]->(f_${pid})`);
+        lines.push('');
+      });
+    });
+    out.value = lines.join('\n');
+  }
+}
+
+function dlJson() {
+  const blob = new Blob([JSON.stringify(state.sessions, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  const today = state.date || new Date().toISOString().slice(0,10);
+  a.download = `nanaka_farm_sessions_${today}.json`;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('ダウンロード開始');
+}
+
+// ─── トースト ─────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ─── 圃場 → 作物 自動補完 ────────────────────────────────────────────────
+const SUIDEN_PREFIXES = ['成道寺谷','あなじぞう','おちょうず_01','おちょうず_02','おちょうず_03','きたじま','ながまち','くぼ','水田'];
+
+function autoCrop(fieldVal) {
+  const sc = document.getElementById('sc');
+  if (!fieldVal) { sc.value = ''; return; }
+  if (SUIDEN_PREFIXES.some(p => fieldVal.startsWith(p))) { sc.value = '米'; return; }
+  if (fieldVal.startsWith('クレソン')) { sc.value = 'クレソン'; return; }
+  sc.value = ''; // ハウス・畑・その他は空欄
+}
+
+// ─── 場所フィルター ───────────────────────────────────────────────────────
+function filterFields() {
+  const sel = document.getElementById('sf');
+  const currentVal = sel.value;
+  sel.querySelectorAll('optgroup').forEach(og => {
+    const group = og.dataset.group;
+    const cb = document.querySelector(`.ff[data-group="${group}"]`);
+    const show = !cb || cb.checked;
+    og.querySelectorAll('option').forEach(o => o.disabled = !show);
+    og.style.display = show ? '' : 'none';
+  });
+  // 非表示グループの値が選ばれていたらリセット
+  const selOpt = sel.querySelector(`option[value="${currentVal}"]`);
+  if (selOpt && selOpt.disabled) sel.value = '';
+}
+
+// ─── 初期化 ───────────────────────────────────────────────────────────────
+// セレクト初期化
+['ss','se'].forEach(id => {
+  const sel = document.getElementById(id);
+  for (let m = 5*60; m <= 21*60; m += 30) {
+    const o = document.createElement('option');
+    o.value = o.textContent = m2t(m);
+    sel.appendChild(o);
+  }
+});
+document.getElementById('ss').value = '08:00';
+document.getElementById('se').value = '09:00';
+
+// キーボードショートカット
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowLeft')  { e.preventDefault(); chgDate(-1); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowRight') { e.preventDefault(); chgDate(1); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter')      { e.preventDefault(); addS(); }
+});
+
+// 起動
+load();
+const today = new Date();
+const y = today.getFullYear(), mo = String(today.getMonth()+1).padStart(2,'0'), d = String(today.getDate()).padStart(2,'0');
+setDate(`${y}-${mo}-${d}`);
+</script>
+</body>
+</html>
