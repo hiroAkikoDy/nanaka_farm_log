@@ -1443,6 +1443,188 @@ def report_weekly(from_date: str, to_date: str):
     print(f"     URL: https://notion.so/{page_id.replace('-','')}")
 
 
+# ─── --report-monthly：月報生成 → Notion ───────────────────────────────────────
+
+def _get_month_range(year: int, month: int) -> tuple[str, str]:
+    """年月から月初・月末の日付文字列を返す"""
+    import calendar
+    from datetime import date
+
+    first_day = date(year, month, 1)
+    last_day = date(year, month, calendar.monthrange(year, month)[1])
+    return first_day.strftime('%Y-%m-%d'), last_day.strftime('%Y-%m-%d')
+
+def report_monthly(year: int, month: int):
+    """
+    指定月のWorkSessionを集計して月報テキストをNotionに投稿する。
+    コマンド: python nanaka_farm_pipeline.py --report-monthly YEAR MONTH
+    """
+    import sys
+    # WindowsコンソールでUnicodeを出力するための設定
+    if sys.platform == 'win32':
+        sys.stdout.reconfigure(encoding='utf-8')
+
+    from_date, to_date = _get_month_range(year, month)
+
+    driver = _neo4j_driver()
+    with driver.session() as s:
+        # 日別集計
+        result = s.run("""
+            MATCH (ws:WorkSession)
+            WHERE ws.date >= $from_date AND ws.date <= $to_date
+            WITH ws.date AS date,
+                 count(ws) AS cnt,
+                 sum(ws.durationMin) AS totalMin,
+                 sum(CASE WHEN ws.task IN ['休憩','昼食','移動','その他']
+                     THEN ws.durationMin ELSE 0 END) AS breakMin,
+                 sum(CASE WHEN ws.task IN ['調整','調整準備','洗浄','袋詰め','収穫準備','出荷準備']
+                     THEN ws.durationMin ELSE 0 END) AS postMin,
+                 sum(CASE WHEN ws.task IN ['収穫','稲刈り']
+                     THEN ws.durationMin ELSE 0 END) AS harvestMin,
+                 collect(DISTINCT ws.task) AS tasks,
+                 collect(DISTINCT CASE WHEN ws.worker CONTAINS 'ゆかり' OR ws.worker = 'ゆかり'
+                     THEN 'ゆかり' ELSE null END) AS yukari_flag
+            ORDER BY date
+            RETURN date, cnt, totalMin, breakMin, postMin, harvestMin, tasks, yukari_flag
+        """, {"from_date": from_date, "to_date": to_date})
+        rows = [dict(r) for r in result]
+    driver.close()
+
+    if not rows:
+        print(f"⚠️  {year}年{month}月 のデータがありません。")
+        raise SystemExit(0)
+
+    # 月間集計
+    total_sessions = sum(r['cnt'] for r in rows)
+    total_min      = sum(r['totalMin'] for r in rows)
+    break_min      = sum(r['breakMin'] for r in rows)
+    post_min       = sum(r['postMin'] for r in rows)
+    harvest_min    = sum(r['harvestMin'] for r in rows)
+    work_min       = total_min - break_min
+    avg_ratio      = round(post_min / harvest_min, 1) if harvest_min > 0 else None
+    yukari_days    = sum(1 for r in rows if 'ゆかり' in (r['yukari_flag'] or []))
+
+    # 週別集計（月報特有）
+    import datetime
+    weekly_data = []
+    for r in rows:
+        d = datetime.datetime.strptime(r['date'], '%Y-%m-%d').date()
+        # ISO週番号でグルーピング
+        iso_week = d.isocalendar()
+        week_key = (iso_week[0], iso_week[1])  # (年, 週番号)
+
+        if not weekly_data or weekly_data[-1][0] != week_key:
+            weekly_data.append([week_key, 0, 0, 0, 0, 0, []])  # (key, セッション数, 総時間, 休憩, 後工程, 収穫, 日付リスト)
+
+        w = weekly_data[-1]
+        w[1] += r['cnt']
+        w[2] += r['totalMin']
+        w[3] += r['breakMin']
+        w[4] += r['postMin']
+        w[5] += r['harvestMin']
+        w[6].append(r['date'])
+
+    # 週別サマリー文字列生成
+    weekly_lines = []
+    for w in weekly_data:
+        dates = w[6]
+        if not dates:
+            continue
+        w_cnt, w_total, w_break, w_post, w_harv = w[1:6]
+        w_work = w_total - w_break
+        w_ratio = round(w_post / w_harv, 1) if w_harv > 0 else None
+        start_label = _fmt_date(dates[0])
+        end_label = _fmt_date(dates[-1])
+        ratio_str = f'後工程比率{w_ratio}倍' if w_ratio else '収穫なし'
+        weekly_lines.append(
+            f"  {start_label}〜{end_label}: 実働{_fmt_hm(w_work)} ／ {ratio_str}"
+        )
+
+    # 日別インデックス（最大15日まで表示・それ以降は集約）
+    daily_lines = []
+    for i, r in enumerate(rows):
+        d     = r['date']
+        label = _fmt_date(d)
+        ratio = round(r['postMin'] / r['harvestMin'], 1) if r['harvestMin'] > 0 else None
+        yukari= 'ゆかり' in (r['yukari_flag'] or [])
+        pair  = '👥' if yukari else ''
+        ratio_str = f'後{ratio}倍' if ratio else '-'
+        tasks_str = '・'.join(list(dict.fromkeys(r['tasks']))[:3])
+
+        if i < 15:
+            daily_lines.append(
+                f"  {label}{pair}: {tasks_str} ／ {ratio_str}"
+            )
+        elif i == 15 and len(rows) > 16:
+            daily_lines.append(f"  ... （中略：{len(rows) - 16}日分）")
+        elif i >= len(rows) - 1 and len(rows) > 16:
+            daily_lines.append(
+                f"  {label}{pair}: {tasks_str} ／ {ratio_str}"
+            )
+
+    # 月報本文
+    month_label = f"{year}年{month}月"
+    body = (
+        f"【月報】{month_label}\n\n"
+        f"今月はクレソンの収穫・調整作業を中心に実施しました。\n"
+        f"{'ゆかりが' + str(yukari_days) + '日間参加しました。' if yukari_days else 'ひろあき単独での作業が中心でした。'}\n\n"
+        f"■ 月間サマリー\n"
+        f"・総セッション数: {total_sessions}件\n"
+        f"・拘束時間: {_fmt_hm(total_min)} ／ 実働: {_fmt_hm(work_min)}\n"
+        f"・後工程合計: {_fmt_hm(post_min)}（実働の{round(post_min/work_min*100) if work_min else 0}%）\n"
+        f"・収穫合計: {_fmt_hm(harvest_min)}\n"
+        f"・後工程比率（月平均）: {avg_ratio}倍\n"
+        + (f"・ゆかり稼働: {yukari_days}日間\n" if yukari_days else '')
+        + f"\n■ 週別サマリー\n"
+        + '\n'.join(weekly_lines)
+        + f"\n\n■ 日別作業実績（抜粋）\n"
+        + '\n'.join(daily_lines)
+    )
+
+    # Notion投稿
+    notion_token = os.getenv("NOTION_TOKEN")
+    parent_page  = os.getenv("NOTION_PARENT_PAGE_ID",
+                              "32b2dfb6-2835-816a-9d5f-c45126e61325")
+    if not notion_token:
+        print("⚠️  NOTION_TOKEN が未設定です。月報テキストをターミナルに出力します。\n")
+        print(body)
+        return
+
+    # Notionページ作成
+    page_title = f"月報 {month_label}"
+    page = requests.post(
+        f"{NOTION_API}/pages",
+        headers={
+            "Authorization": f"Bearer {notion_token}",
+            "Content-Type": "application/json",
+            "Notion-Version": NOTION_VERSION,
+        },
+        json={
+            "parent": {"type": "page_id", "page_id": parent_page},
+            "icon":   {"type": "emoji", "emoji": "📊"},
+            "properties": {"title": [{"type": "text", "text": {"content": page_title}}]},
+        }
+    )
+    page.raise_for_status()
+    page_id = page.json()["id"]
+
+    # ブロック追加
+    blocks = [{"type": "paragraph",
+               "paragraph": {"rich_text": [{"type": "text", "text": {"content": line}}]}}
+              for line in body.split('\n')]
+    requests.patch(
+        f"{NOTION_API}/blocks/{page_id}/children",
+        headers={
+            "Authorization": f"Bearer {notion_token}",
+            "Content-Type": "application/json",
+            "Notion-Version": NOTION_VERSION,
+        },
+        json={"children": blocks[:100]}  # Notion API上限
+    )
+    print(f"  ✅ 月報をNotionに投稿: {page_title}")
+    print(f"     URL: https://notion.so/{page_id.replace('-','')}")
+
+
 # ─── --today：今日分インポート + 日報生成（日次ショートカット） ────────────────
 
 def run_today():
@@ -1486,6 +1668,9 @@ def main():
   # 週報生成 → Notion
   python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27
 
+  # 月報生成 → Notion
+  python nanaka_farm_pipeline.py --report-monthly 2026 3
+
   # 可視化HTML生成
   python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
         """
@@ -1512,7 +1697,7 @@ def main():
                         help="週報生成 → Notion（--from と --to が必要）")
     parser.add_argument("--report-monthly",dest="report_monthly", nargs=2,
                         metavar=("YEAR","MONTH"),
-                        help="月報生成 → Notion（将来実装）")
+                        help="月報生成 → Notion")
 
     # ── 可視化 ──
     parser.add_argument("--visualize",    action="store_true",
@@ -1543,7 +1728,14 @@ def main():
             parser.error("--report-weekly には --from と --to が必要です")
         report_weekly(args.from_date, args.to_date)
     elif args.report_monthly:
-        print("⚠️  --report-monthly は将来実装予定です。")
+        try:
+            year = int(args.report_monthly[0])
+            month = int(args.report_monthly[1])
+            if not (1 <= month <= 12):
+                raise ValueError
+        except ValueError:
+            parser.error("--report-monthly には 年（数値）と 月（1-12）を指定してください")
+        report_monthly(year, month)
     elif args.visualize:
         if not args.from_date or not args.to_date:
             parser.error("--visualize には --from と --to が必要です")
