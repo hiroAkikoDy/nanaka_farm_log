@@ -1,35 +1,54 @@
 """
 ナナカファーム 農作業日報パイプライン
 =====================================
-Web UI (JSON) → Notion DB → Neo4j Cypher
-GitHub Gist  → Neo4j（直接インポート）
 
-使い方:
-  1. Notionデータベース初期セットアップ（初回のみ）:
-       python nanaka_farm_pipeline.py --setup
+【正しいデータフロー】
+  Web UI（入力）
+      ↓ ☁ Gistに保存（毎日・1クリック）
+  GitHub Gist（クラウドバックアップ）
+      ↓ --import-gist / --today
+  Neo4j（Single Source of Truth・分析）
+      ↓ --report-weekly / --visualize
+  Notion（週報・共有）／ Google Driveフォルダ（日報・長期保存）
 
-  2. WebアプリからエクスポートしたJSONをNotionに取り込む:
-       python nanaka_farm_pipeline.py --import sessions.json
+【コマンド一覧】
 
-  3. NotionのデータをNeo4j用Cypherにエクスポート:
-       python nanaka_farm_pipeline.py --export-neo4j output.cypher
+  ◎ 日次（作業後・任意）:
+    python nanaka_farm_pipeline.py --today
+      → 今日分Gistインポート + 日報HTML生成（REPORT_OUTPUT_DIRに保存）
 
-  4. GitHub GistからNeo4jへ直接インポート（週次自動化）:
-       python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
-       python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27 --dry-run
+  ◎ 週次（週末・必須）:
+    python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
+      → GistからNeo4jへインポート
+    python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27
+      → 週報生成 → Notion投稿
+    python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
+      → ガントチャート＋比率グラフHTML生成
+
+  ◎ 単体実行:
+    python nanaka_farm_pipeline.py --report-daily 2026-03-27
+      → 指定日の日報HTML生成（REPORT_OUTPUT_DIRに保存）
+    python nanaka_farm_pipeline.py --import-gist --from DATE --to DATE --dry-run
+      → 書き込みなしで動作確認
+
+  △ 旧フロー（非推奨・互換性のため残存）:
+    python nanaka_farm_pipeline.py --import sessions.json
+    python nanaka_farm_pipeline.py --setup
+    python nanaka_farm_pipeline.py --export-neo4j output.cypher
 
 必要なライブラリ:
-  pip install requests python-dotenv neo4j
+  pip install requests python-dotenv neo4j plotly
 
 環境変数 (.env):
-  NOTION_TOKEN=secret_xxxx           # Notion Integration Token
+  GIST_TOKEN=ghp_xxxx               # ← 必須
+  GIST_ID=xxxx                      # ← 必須
+  GIST_ID_HARVEST=xxxx              # 省略時はGIST_IDと同じ
+  NEO4J_URI=bolt://localhost:7687   # ← 必須
+  NEO4J_USER=neo4j                  # ← 必須
+  NEO4J_PASSWORD=xxxx               # ← 必須
+  REPORT_OUTPUT_DIR=C:\\path\\to\\Google Drive\\nanaka_farm_logs  # 日報保存先
+  NOTION_TOKEN=secret_xxxx          # 週報Notion投稿用
   NOTION_PARENT_PAGE_ID=32b2dfb6-2835-816a-9d5f-c45126e61325
-  GIST_TOKEN=ghp_xxxx               # GitHub Personal Access Token (gistスコープ)
-  GIST_ID=xxxx                      # nanaka_farm_sessions.json を含むGist ID
-  GIST_ID_HARVEST=xxxx              # nanaka_harvest_records.json を含むGist ID（省略可）
-  NEO4J_URI=bolt://localhost:7687
-  NEO4J_USER=neo4j
-  NEO4J_PASSWORD=xxxx
 """
 
 import os
@@ -746,34 +765,790 @@ def import_from_gist(from_date, to_date, dry_run=False):
     print(f"{'='*50}\n")
 
 
-# ─── CLI ─────────────────────────────────────────────────────────────────────
+# ─── --visualize：Neo4j → Plotly HTML 可視化 ─────────────────────────────────
+# Neo4jからWorkSessionを直接取得してガントチャート＋比率グラフを生成する
+
+def visualize_sessions(from_date, to_date):
+    """
+    メイン処理：Neo4j → Plotly HTML
+    コマンド: python nanaka_farm_pipeline.py --visualize --from DATE --to DATE
+    出力: nanaka_viz_FROMDATE_TODATE.html（pipeline.pyと同じフォルダ）
+    """
+    try:
+        import plotly.graph_objects as go
+        from plotly.io import to_html
+    except ImportError:
+        print("❌ plotlyが未インストールです: pip install plotly")
+        raise SystemExit(1)
+
+    print(f"\n📊 ナナカファーム --visualize")
+    print(f"   期間: {from_date} 〜 {to_date}\n")
+
+    # ── Neo4j接続・データ取得 ─────────────────────────────────────────────────
+    driver = _neo4j_driver()
+    with driver.session() as neo4j_session:
+
+        # WorkSession全件取得
+        result = neo4j_session.run("""
+            MATCH (ws:WorkSession)
+            WHERE ws.date >= $from_date AND ws.date <= $to_date
+            RETURN ws.id AS id, ws.date AS date, ws.startTime AS start,
+                   ws.endTime AS end, ws.task AS task,
+                   ws.field AS field, ws.worker AS worker,
+                   ws.durationMin AS dur, ws.notes AS notes
+            ORDER BY ws.date, ws.startTime
+        """, {"from_date": from_date, "to_date": to_date})
+        sessions = [dict(r) for r in result]
+
+    driver.close()
+
+    if not sessions:
+        print(f"⚠️  期間内にデータがありません: {from_date} 〜 {to_date}")
+        raise SystemExit(0)
+
+    print(f"  ✅ WorkSession取得: {len(sessions)} 件")
+
+    # ── カテゴリ分類 ──────────────────────────────────────────────────────────
+    POST_TASKS  = {'調整','調整準備','洗浄','袋詰め','荷造り','収穫準備','出荷準備'}
+    HARV_TASKS  = {'収穫','稲刈り'}
+    SHIP_TASKS  = {'配送','出荷','直売'}
+    FARM_TASKS  = {'見回り','施肥','農薬散布','播種','定植','草刈り','水管理','除草剤散布'}
+    BREAK_TASKS = {'休憩','昼食','移動'}
+
+    CAT_COLORS = {
+        'post':    '#D85A30',
+        'harvest': '#854F0B',
+        'ship':    '#3B6EA8',
+        'farm':    '#3B8A5A',
+        'admin':   '#8A8A86',
+        'break':   '#C8C4BC',
+    }
+    CAT_NAMES = {
+        'post':    '後工程（調整・洗浄・袋詰め）',
+        'harvest': '収穫',
+        'ship':    '出荷・配送',
+        'farm':    '農作業（施肥・農薬・播種など）',
+        'admin':   '事務・管理',
+        'break':   '休憩・昼食・移動',
+    }
+
+    def get_cat(task):
+        if task in POST_TASKS:  return 'post'
+        if task in HARV_TASKS:  return 'harvest'
+        if task in SHIP_TASKS:  return 'ship'
+        if task in FARM_TASKS:  return 'farm'
+        if task in BREAK_TASKS: return 'break'
+        return 'admin'
+
+    def t2h(ts):
+        if not ts: return 0
+        try:
+            h, m = map(int, ts.split(':'))
+            return h + m / 60
+        except Exception:
+            return 0
+
+    # ── Y軸ラベル（日付×作業者）の構築 ──────────────────────────────────────
+    DOW = {'月':'月','火':'火','水':'水','木':'木','金':'金','土':'土','日':'日'}
+    from datetime import datetime as dt
+    DOW_JP = ['月','火','水','木','金','土','日']
+
+    # ユニークな（日付, 作業者）を順序保持で収集
+    seen = set()
+    rows = []
+    for s in sessions:
+        date   = s['date']
+        worker_raw = s.get('worker') or 'ひろあき'
+        # 「ひろあき、ゆかり」のような複合は主作業者のみ
+        worker = worker_raw.split('、')[0].split(',')[0].strip()
+        key = (date, worker)
+        if key not in seen:
+            seen.add(key)
+            rows.append(key)
+
+    # Y軸ラベルテキストを生成
+    def make_label(date, worker):
+        try:
+            d = dt.strptime(date, '%Y-%m-%d')
+            dow = DOW_JP[d.weekday()]
+            dstr = f"{d.month}/{d.day}（{dow}）"
+        except Exception:
+            dstr = date
+        if worker == 'ゆかり':
+            return f'<span style="color:#4A9A6A">{worker}</span>'
+        return f'<b>{dstr}</b><br><span style="font-size:10px;color:#888">{worker}</span>'
+
+    y_labels = [make_label(d, w) for d, w in rows]
+    row_index = {key: i for i, key in enumerate(rows)}
+
+    # ── グラフ1：ガントチャート ───────────────────────────────────────────────
+    fig_gantt = go.Figure()
+    added_cats = set()
+
+    for s in sessions:
+        date   = s['date']
+        worker_raw = s.get('worker') or 'ひろあき'
+        worker = worker_raw.split('、')[0].split(',')[0].strip()
+        key    = (date, worker)
+        if key not in row_index:
+            continue
+
+        cat   = get_cat(s.get('task',''))
+        color = CAT_COLORS[cat]
+        x0    = t2h(s.get('start',''))
+        x1    = t2h(s.get('end',''))
+        if x1 <= x0: x1 += 24
+
+        y_idx = row_index[key]
+        show_legend = cat not in added_cats
+        added_cats.add(cat)
+
+        fig_gantt.add_trace(go.Bar(
+            name=CAT_NAMES[cat],
+            x=[x1 - x0],
+            base=[x0],
+            y=[y_labels[y_idx]],
+            orientation='h',
+            marker_color=color,
+            marker_line_width=1.5 if cat == 'post' else 0,
+            marker_line_color='rgba(0,0,0,0.25)',
+            legendgroup=cat,
+            showlegend=show_legend,
+            hovertemplate=(
+                f"<b>{s.get('task','')}</b><br>"
+                f"{s.get('start','')}〜{s.get('end','')}<br>"
+                f"{s.get('field','')}"
+                + (f"<br>{s.get('notes','')[:40]}..." if s.get('notes') and len(s.get('notes','')) > 40 else (f"<br>{s.get('notes','')}" if s.get('notes') else ''))
+                + "<extra></extra>"
+            ),
+            opacity=0.92,
+        ))
+
+    tickvals = list(range(5, 22))
+    ticktext = [f'{h}:00' for h in tickvals]
+
+    fig_gantt.update_layout(
+        title=dict(
+            text=f'作業タイムライン（{from_date} 〜 {to_date}）',
+            font=dict(size=15, color='#333')
+        ),
+        barmode='overlay',
+        height=max(320, len(rows) * 38 + 120),
+        margin=dict(l=160, r=20, t=50, b=40),
+        xaxis=dict(
+            range=[5, 21.5],
+            tickvals=tickvals,
+            ticktext=ticktext,
+            tickfont=dict(size=10, color='#888'),
+            gridcolor='rgba(0,0,0,0.07)',
+            showgrid=True,
+        ),
+        yaxis=dict(
+            categoryorder='array',
+            categoryarray=y_labels[::-1],
+            tickfont=dict(size=11),
+        ),
+        plot_bgcolor='#fafaf8',
+        paper_bgcolor='#ffffff',
+        legend=dict(
+            orientation='h', yanchor='bottom', y=1.02,
+            xanchor='left', x=0, font=dict(size=11),
+        ),
+        font=dict(family='-apple-system, Hiragino Sans, Yu Gothic UI, sans-serif'),
+    )
+
+    # ── 後工程比率の集計 ─────────────────────────────────────────────────────
+    from collections import defaultdict
+    daily_harvest = defaultdict(float)
+    daily_post    = defaultdict(float)
+    daily_yukari  = defaultdict(float)
+    daily_pair    = defaultdict(bool)
+
+    for s in sessions:
+        date = s['date']
+        dur  = (s.get('dur') or 0) / 60.0
+        task = s.get('task','')
+        worker = s.get('worker','')
+
+        if task in HARV_TASKS:
+            daily_harvest[date] += dur
+        if task in POST_TASKS:
+            daily_post[date] += dur
+            if 'ゆかり' in worker:
+                daily_yukari[date] += dur
+        if 'ゆかり' in worker:
+            daily_pair[date] = True
+
+    all_dates = sorted(set(s['date'] for s in sessions))
+
+    ratios  = []
+    yukaris = []
+    hiros   = []
+    pairs   = []
+    xlabels = []
+
+    for date in all_dates:
+        h = daily_harvest[date]
+        p = daily_post[date]
+        y = daily_yukari[date]
+        ratio = round(p / h, 1) if h > 0 else 0
+        ratios.append(ratio)
+        yukaris.append(round(y, 1))
+        hiros.append(round(p - y, 1))
+        pairs.append(daily_pair[date])
+        try:
+            d = dt.strptime(date, '%Y-%m-%d')
+            dow = DOW_JP[d.weekday()]
+            xlabels.append(f"{d.month}/{d.day}<br>（{dow}）")
+        except Exception:
+            xlabels.append(date)
+
+    # ── グラフ2：後工程比率 棒グラフ ─────────────────────────────────────────
+    fig_ratio = go.Figure()
+
+    solo_x  = [xlabels[i] for i, p in enumerate(pairs) if not p]
+    solo_y  = [ratios[i]  for i, p in enumerate(pairs) if not p]
+    pair_x  = [xlabels[i] for i, p in enumerate(pairs) if p]
+    pair_y  = [ratios[i]  for i, p in enumerate(pairs) if p]
+
+    if solo_x:
+        fig_ratio.add_trace(go.Bar(
+            name='単独作業日', x=solo_x, y=solo_y,
+            marker_color='#E8904A',
+            text=[f'{v}倍' for v in solo_y],
+            textposition='outside',
+            textfont=dict(size=12, color='#E8904A'),
+            hovertemplate='<b>%{x}</b><br>後工程比率：%{y}倍<extra></extra>',
+        ))
+    if pair_x:
+        fig_ratio.add_trace(go.Bar(
+            name='二人体制日', x=pair_x, y=pair_y,
+            marker_color='#4A9A6A',
+            text=[f'{v}倍' for v in pair_y],
+            textposition='outside',
+            textfont=dict(size=12, color='#4A9A6A'),
+            hovertemplate='<b>%{x}</b><br>後工程比率：%{y}倍（二人）<extra></extra>',
+        ))
+
+    max_ratio = max(ratios) if ratios else 8
+    fig_ratio.add_hline(
+        y=max_ratio,
+        line_dash='dash', line_color='#e24b4a', line_width=1.5,
+        annotation_text=f'期間最大（{max_ratio}倍）',
+        annotation_position='right',
+        annotation_font=dict(color='#e24b4a', size=10),
+    )
+
+    fig_ratio.update_layout(
+        title=dict(
+            text='後工程比率（後工程時間 ÷ 収穫時間）',
+            font=dict(size=15, color='#333')
+        ),
+        height=320,
+        margin=dict(l=60, r=140, t=50, b=40),
+        yaxis=dict(
+            title='比率（倍）',
+            range=[0, max(ratios + [8]) * 1.2],
+            tickfont=dict(size=11),
+            gridcolor='rgba(0,0,0,0.07)',
+        ),
+        xaxis=dict(tickfont=dict(size=11)),
+        plot_bgcolor='#fafaf8',
+        paper_bgcolor='#ffffff',
+        barmode='group',
+        legend=dict(font=dict(size=11)),
+        font=dict(family='-apple-system, Hiragino Sans, Yu Gothic UI, sans-serif'),
+    )
+
+    # ── グラフ3：作業者別後工程（積み上げ棒） ─────────────────────────────────
+    fig_workers = go.Figure()
+    fig_workers.add_trace(go.Bar(
+        name='ひろあき', x=xlabels, y=hiros,
+        marker_color='#E8904A',
+        hovertemplate='ひろあき：%{y}h<extra></extra>',
+    ))
+    fig_workers.add_trace(go.Bar(
+        name='ゆかり', x=xlabels, y=yukaris,
+        marker_color='#4A9A6A',
+        hovertemplate='ゆかり：%{y}h<extra></extra>',
+    ))
+    fig_workers.update_layout(
+        title=dict(text='後工程の作業者別負担', font=dict(size=15, color='#333')),
+        barmode='stack', height=300,
+        margin=dict(l=60, r=20, t=50, b=40),
+        yaxis=dict(title='後工程時間（h）', gridcolor='rgba(0,0,0,0.07)'),
+        xaxis=dict(tickfont=dict(size=11)),
+        plot_bgcolor='#fafaf8', paper_bgcolor='#ffffff',
+        legend=dict(font=dict(size=11)),
+        font=dict(family='-apple-system, Hiragino Sans, Yu Gothic UI, sans-serif'),
+    )
+
+    # ── HTML組み立て・出力 ────────────────────────────────────────────────────
+    total_ws  = len(sessions)
+    total_post_h = round(sum(daily_post.values()), 1)
+    total_harv_h = round(sum(daily_harvest.values()), 1)
+    yukari_total = round(sum(daily_yukari.values()), 1)
+
+    html_parts = [
+        '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1.0">',
+        f'<title>ナナカファーム 作業分析 {from_date}〜{to_date}</title>',
+        '<style>',
+        'body{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;',
+        'background:#f5f4f0;margin:0;padding:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+        'h1{font-size:15px;color:#333;font-weight:500;margin-bottom:2px;}',
+        '.subtitle{font-size:11px;color:#888;margin-bottom:16px;}',
+        '.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}',
+        '.stat{background:#fff;border-radius:8px;padding:11px 14px;border:0.5px solid rgba(0,0,0,0.1);}',
+        '.stat-n{font-size:20px;font-weight:500;color:#1a1a18;}',
+        '.stat-l{font-size:10px;color:#9a9a96;margin-top:3px;}',
+        '.card{background:#fff;border-radius:8px;border:0.5px solid rgba(0,0,0,0.1);',
+        'padding:4px;margin-bottom:14px;}',
+        '.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}',
+        '</style></head><body>',
+        f'<h1>🌿 ナナカファーム 作業分析レポート</h1>',
+        f'<div class="subtitle">{from_date} 〜 {to_date} &nbsp;|&nbsp; '
+        f'Neo4j WorkSession {total_ws}件 &nbsp;|&nbsp; 生成: {dt.now().strftime("%Y-%m-%d %H:%M")}</div>',
+        '<div class="stats">',
+        f'<div class="stat"><div class="stat-n">{total_ws}</div><div class="stat-l">セッション数</div></div>',
+        f'<div class="stat"><div class="stat-n" style="color:#D85A30">{total_post_h}<span style="font-size:13px">h</span></div>'
+        f'<div class="stat-l">後工程合計</div></div>',
+        f'<div class="stat"><div class="stat-n">{total_harv_h}<span style="font-size:13px">h</span></div>'
+        f'<div class="stat-l">収穫合計</div></div>',
+        f'<div class="stat"><div class="stat-n" style="color:#4A9A6A">{yukari_total}<span style="font-size:13px">h</span></div>'
+        f'<div class="stat-l">ゆかり稼働</div></div>',
+        '</div>',
+        '<div class="card">',
+        to_html(fig_gantt, full_html=False, include_plotlyjs='cdn', config={'responsive': True}),
+        '</div>',
+        '<div class="grid2">',
+        '<div class="card">',
+        to_html(fig_ratio, full_html=False, include_plotlyjs=False, config={'responsive': True}),
+        '</div>',
+        '<div class="card">',
+        to_html(fig_workers, full_html=False, include_plotlyjs=False, config={'responsive': True}),
+        '</div>',
+        '</div>',
+        '</body></html>',
+    ]
+
+    output_path = Path(__file__).parent / f"nanaka_viz_{from_date}_{to_date}.html"
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(html_parts))
+
+    print(f"\n{'='*50}")
+    print(f"✅ --visualize 完了")
+    print(f"   ファイル: {output_path.name}")
+    print(f"   セッション数: {total_ws} 件")
+    print(f"   後工程: {total_post_h}h / 収穫: {total_harv_h}h")
+    if yukari_total > 0:
+        print(f"   ゆかり稼働: {yukari_total}h")
+    print(f"{'='*50}\n")
+    print(f"💡 ブラウザで開いてください: {output_path}")
+
+
+
+
+# ─── レポート共通設定 ──────────────────────────────────────────────────────────
+
+REPORT_OUTPUT_DIR_ENV = "REPORT_OUTPUT_DIR"
+
+# デフォルト出力先：Google Driveデスクトップ同期フォルダ想定
+# .envの REPORT_OUTPUT_DIR で変更可能
+# 例: REPORT_OUTPUT_DIR=C:\Users\hiroaki\Google Drive\nanaka_farm_logs
+def _report_dir() -> Path:
+    d = os.getenv(REPORT_OUTPUT_DIR_ENV)
+    if d:
+        p = Path(d)
+    else:
+        p = Path(__file__).parent / "nanaka_farm_logs"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+DOW_JP = ['月','火','水','木','金','土','日']
+
+def _fmt_date(date_str: str) -> str:
+    """'2026-03-27' → '2026年3月27日（金）'"""
+    try:
+        d = datetime.strptime(date_str, '%Y-%m-%d')
+        return f"{d.year}年{d.month}月{d.day}日（{DOW_JP[d.weekday()]}）"
+    except Exception:
+        return date_str
+
+def _fmt_hm(minutes: int) -> str:
+    """分 → '10.0h' または '10h30m'"""
+    h = minutes // 60
+    m = minutes % 60
+    if m == 0:
+        return f"{h}h"
+    return f"{h}h{m}m"
+
+
+# ─── --report-daily：日報生成 → Google Driveフォルダに保存 ────────────────────
+
+def report_daily(date: str):
+    """
+    指定日のWorkSessionからHTML日報を生成してREPORT_OUTPUT_DIRに保存する。
+    用途：インシデント振り返り・長期保存。
+    """
+    driver = _neo4j_driver()
+    with driver.session() as s:
+        result = s.run("""
+            MATCH (ws:WorkSession)
+            WHERE ws.date = $date
+            RETURN ws.startTime AS start, ws.endTime AS end,
+                   ws.task AS task, ws.field AS field,
+                   ws.worker AS worker, ws.durationMin AS dur,
+                   ws.notes AS notes
+            ORDER BY ws.startTime
+        """, {"date": date})
+        sessions = [dict(r) for r in result]
+    driver.close()
+
+    if not sessions:
+        print(f"⚠️  {date} のデータがありません。先に --import-gist を実行してください。")
+        raise SystemExit(0)
+
+    POST_TASKS  = {'調整','調整準備','洗浄','袋詰め','収穫準備','出荷準備'}
+    HARV_TASKS  = {'収穫','稲刈り'}
+    FARM_TASKS  = {'農薬散布','施肥','播種','定植','草刈り','水管理','見回り','除草剤散布'}
+    BREAK_TASKS = {'休憩','昼食','移動','その他'}
+
+    total_min   = sum(s['dur'] or 0 for s in sessions)
+    break_min   = sum(s['dur'] or 0 for s in sessions if s['task'] in BREAK_TASKS)
+    post_min    = sum(s['dur'] or 0 for s in sessions if s['task'] in POST_TASKS)
+    harvest_min = sum(s['dur'] or 0 for s in sessions if s['task'] in HARV_TASKS)
+    farm_min    = sum(s['dur'] or 0 for s in sessions if s['task'] in FARM_TASKS)
+    work_min    = total_min - break_min
+    ratio       = round(post_min / harvest_min, 1) if harvest_min > 0 else None
+
+    workers     = sorted(set(s['worker'] or '' for s in sessions if s['worker']))
+    fields      = sorted(set(s['field']  or '' for s in sessions if s['field']))
+    tasks_uniq  = list(dict.fromkeys(s['task'] for s in sessions if s['task']))
+
+    # 特記事項抽出（農薬・施肥・インシデント的メモを持つセッション）
+    incidents = [s for s in sessions
+                 if s['task'] in {'農薬散布','施肥'} or
+                 (s['notes'] and any(kw in s['notes']
+                  for kw in ['虫','病','枯','倒','ロス','故障','異常','注意','確認']))]
+
+    date_label = _fmt_date(date)
+
+    # ── HTMLレンダリング ──────────────────────────────────────────────────────
+    def tag(t, content, style=''):
+        st = f' style="{style}"' if style else ''
+        return f'<{t}{st}>{content}</{t}>'
+
+    rows_html = ''
+    for s in sessions:
+        task  = s.get('task','')
+        is_post = task in POST_TASKS
+        is_harv = task in HARV_TASKS
+        is_farm = task in FARM_TASKS
+        color = ('#D85A30' if is_post else
+                 '#854F0B' if is_harv else
+                 '#3B8A5A' if is_farm else
+                 '#8A8A86')
+        bg    = f'{color}18'
+        border= f'border-left:3px solid {color};'
+        notes = s.get('notes') or ''
+        rows_html += f"""
+        <tr style="background:{bg};{border}">
+          <td style="white-space:nowrap;padding:4px 8px;color:#555">{s.get('start','')}〜{s.get('end','')}</td>
+          <td style="padding:4px 8px;font-weight:500;color:{color}">{task}</td>
+          <td style="padding:4px 8px;color:#555">{s.get('field','')}</td>
+          <td style="padding:4px 8px;color:#333;font-size:12px">{notes}</td>
+        </tr>"""
+
+    incident_html = ''
+    if incidents:
+        items = ''.join(
+            f'<li style="margin:4px 0"><b>{s["task"]}</b> {s.get("notes","")}</li>'
+            for s in incidents
+        )
+        incident_html = f'<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:10px 14px;margin:14px 0"><b>⚠ 特記事項</b><ul style="margin:6px 0 0 16px">{items}</ul></div>'
+
+    ratio_html = ''
+    if ratio is not None:
+        color = '#4A9A6A' if ratio <= 3 else ('#E8904A' if ratio <= 5 else '#D85A30')
+        ratio_html = f'<span style="color:{color};font-weight:600">{ratio}倍</span>'
+    else:
+        ratio_html = '<span style="color:#aaa">—（収穫なし）</span>'
+
+    html = f"""<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8">
+<title>日報 {date}</title>
+<style>
+body{{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+     background:#f5f4f0;margin:0;padding:20px;font-size:13px;
+     -webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.card{{background:#fff;border-radius:8px;border:0.5px solid rgba(0,0,0,.1);
+       padding:16px 20px;margin-bottom:14px}}
+h1{{font-size:16px;font-weight:500;color:#333;margin:0 0 4px}}
+.sub{{font-size:11px;color:#888;margin-bottom:16px}}
+.stats{{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}}
+.stat{{background:#f8f8f6;border-radius:6px;padding:8px 12px;border:0.5px solid rgba(0,0,0,.08)}}
+.stat-n{{font-size:17px;font-weight:500;color:#1a1a18}}
+.stat-l{{font-size:9px;color:#9a9a96;margin-top:2px}}
+table{{width:100%;border-collapse:collapse}}
+th{{font-size:10px;color:#aaa;text-align:left;padding:4px 8px;border-bottom:1px solid #eee}}
+</style></head><body>
+<h1>📋 日報 {date_label}</h1>
+<div class="sub">作業者: {' / '.join(workers)} ｜ 圃場: {' / '.join(f for f in fields if f not in ('事務所','農機具小屋','圃場外'))} ｜ 生成: {datetime.now().strftime('%Y-%m-%d %H:%M')}</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-n">{_fmt_hm(total_min)}</div><div class="stat-l">拘束時間</div></div>
+  <div class="stat"><div class="stat-n">{_fmt_hm(work_min)}</div><div class="stat-l">実働時間</div></div>
+  <div class="stat"><div class="stat-n" style="color:#D85A30">{_fmt_hm(post_min)}</div><div class="stat-l">後工程</div></div>
+  <div class="stat"><div class="stat-n" style="color:#854F0B">{_fmt_hm(harvest_min)}</div><div class="stat-l">収穫</div></div>
+  <div class="stat"><div class="stat-n">{ratio_html}</div><div class="stat-l">後工程比率</div></div>
+</div>
+
+{incident_html}
+
+<div class="card">
+  <table>
+    <tr><th>時刻</th><th>作業</th><th>場所</th><th>メモ</th></tr>
+    {rows_html}
+  </table>
+</div>
+</body></html>"""
+
+    out_path = _report_dir() / f"nanaka_daily_{date}.html"
+    out_path.write_text(html, encoding='utf-8')
+
+    print(f"  ✅ 日報を保存: {out_path}")
+    if ratio is not None:
+        print(f"     後工程比率: {ratio}倍（後工程{_fmt_hm(post_min)} / 収穫{_fmt_hm(harvest_min)}）")
+    if incidents:
+        print(f"     ⚠ 特記事項: {len(incidents)}件（{', '.join(s['task'] for s in incidents)}）")
+
+
+# ─── --report-weekly：週報生成 → Notion ──────────────────────────────────────
+
+def report_weekly(from_date: str, to_date: str):
+    """
+    指定週のWorkSessionを集計して週報テキストをNotionに投稿する。
+    """
+    driver = _neo4j_driver()
+    with driver.session() as s:
+        result = s.run("""
+            MATCH (ws:WorkSession)
+            WHERE ws.date >= $from_date AND ws.date <= $to_date
+            WITH ws.date AS date,
+                 count(ws) AS cnt,
+                 sum(ws.durationMin) AS totalMin,
+                 sum(CASE WHEN ws.task IN ['休憩','昼食','移動','その他']
+                     THEN ws.durationMin ELSE 0 END) AS breakMin,
+                 sum(CASE WHEN ws.task IN ['調整','調整準備','洗浄','袋詰め','収穫準備','出荷準備']
+                     THEN ws.durationMin ELSE 0 END) AS postMin,
+                 sum(CASE WHEN ws.task IN ['収穫','稲刈り']
+                     THEN ws.durationMin ELSE 0 END) AS harvestMin,
+                 collect(DISTINCT ws.task) AS tasks,
+                 collect(DISTINCT CASE WHEN ws.worker CONTAINS 'ゆかり' OR ws.worker = 'ゆかり'
+                     THEN 'ゆかり' ELSE null END) AS yukari_flag
+            ORDER BY date
+            RETURN date, cnt, totalMin, breakMin, postMin, harvestMin, tasks, yukari_flag
+        """, {"from_date": from_date, "to_date": to_date})
+        rows = [dict(r) for r in result]
+    driver.close()
+
+    if not rows:
+        print(f"⚠️  {from_date}〜{to_date} のデータがありません。")
+        raise SystemExit(0)
+
+    # 集計
+    total_sessions = sum(r['cnt'] for r in rows)
+    total_min      = sum(r['totalMin'] for r in rows)
+    break_min      = sum(r['breakMin'] for r in rows)
+    post_min       = sum(r['postMin'] for r in rows)
+    harvest_min    = sum(r['harvestMin'] for r in rows)
+    work_min       = total_min - break_min
+    avg_ratio      = round(post_min / harvest_min, 1) if harvest_min > 0 else None
+    yukari_days    = sum(1 for r in rows if 'ゆかり' in (r['yukari_flag'] or []))
+
+    # 日別インデックス
+    daily_lines = []
+    for r in rows:
+        d     = r['date']
+        label = _fmt_date(d)
+        ratio = round(r['postMin'] / r['harvestMin'], 1) if r['harvestMin'] > 0 else None
+        yukari= 'ゆかり' in (r['yukari_flag'] or [])
+        pair  = '（二人）' if yukari else ''
+        ratio_str = f'後工程比率{ratio}倍' if ratio else '収穫なし'
+        tasks_str = '・'.join(list(dict.fromkeys(r['tasks']))[:4])
+        daily_lines.append(
+            f"  {label}: {tasks_str}{pair} ／ {ratio_str}"
+        )
+
+    # 週報本文
+    from_label = _fmt_date(from_date)
+    to_label   = _fmt_date(to_date)
+    body = (
+        f"【週報】{from_label}〜{to_label}\n\n"
+        f"今週はクレソンの収穫・調整作業を中心に実施しました。\n"
+        f"{'ゆかりが' + str(yukari_days) + '日間参加しました。' if yukari_days else 'ひろあき単独での作業が中心でした。'}\n\n"
+        f"■ 週間サマリー\n"
+        f"・総セッション数: {total_sessions}件\n"
+        f"・拘束時間: {_fmt_hm(total_min)} ／ 実働: {_fmt_hm(work_min)}\n"
+        f"・後工程合計: {_fmt_hm(post_min)}（実働の{round(post_min/work_min*100) if work_min else 0}%）\n"
+        f"・収穫合計: {_fmt_hm(harvest_min)}\n"
+        f"・後工程比率（平均）: {avg_ratio}倍\n"
+        + (f"・ゆかり稼働: {yukari_days}日間\n" if yukari_days else '')
+        + f"\n■ 日別作業実績\n"
+        + '\n'.join(daily_lines)
+    )
+
+    # Notion投稿
+    notion_token = os.getenv("NOTION_TOKEN")
+    parent_page  = os.getenv("NOTION_PARENT_PAGE_ID",
+                              "32b2dfb6-2835-816a-9d5f-c45126e61325")
+    if not notion_token:
+        print("⚠️  NOTION_TOKEN が未設定です。週報テキストをターミナルに出力します。\n")
+        print(body)
+        return
+
+    # Notionページ作成
+    page_title = f"週報 {from_date}〜{to_date}"
+    page = requests.post(
+        f"{NOTION_API}/pages",
+        headers={
+            "Authorization": f"Bearer {notion_token}",
+            "Content-Type": "application/json",
+            "Notion-Version": NOTION_VERSION,
+        },
+        json={
+            "parent": {"type": "page_id", "page_id": parent_page},
+            "icon":   {"type": "emoji", "emoji": "📅"},
+            "properties": {"title": [{"type": "text", "text": {"content": page_title}}]},
+        }
+    )
+    page.raise_for_status()
+    page_id = page.json()["id"]
+
+    # ブロック追加
+    blocks = [{"type": "paragraph",
+               "paragraph": {"rich_text": [{"type": "text", "text": {"content": line}}]}}
+              for line in body.split('\n')]
+    requests.patch(
+        f"{NOTION_API}/blocks/{page_id}/children",
+        headers={
+            "Authorization": f"Bearer {notion_token}",
+            "Content-Type": "application/json",
+            "Notion-Version": NOTION_VERSION,
+        },
+        json={"children": blocks[:100]}  # Notion API上限
+    )
+    print(f"  ✅ 週報をNotionに投稿: {page_title}")
+    print(f"     URL: https://notion.so/{page_id.replace('-','')}")
+
+
+# ─── --today：今日分インポート + 日報生成（日次ショートカット） ────────────────
+
+def run_today():
+    """
+    今日の日付でインポート→日報生成を一括実行するショートカット。
+    作業記録入力後に実行してすぐ成果を確認するためのコマンド。
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    date_label = _fmt_date(today)
+    print(f"\n🌿 ナナカファーム --today ({date_label})\n")
+
+    # Step1: 今日分をGistからインポート
+    print("【Step 1/2】 Gist → Neo4j インポート")
+    import_from_gist(today, today)
+
+    # Step2: 日報生成
+    print("\n【Step 2/2】 日報生成")
+    report_daily(today)
+
+    print(f"\n{'='*50}")
+    print(f"✅ --today 完了（{date_label}）")
+    print(f"   日報フォルダ: {_report_dir()}")
+    print(f"{'='*50}\n")
+
 
 def main():
     parser = argparse.ArgumentParser(
-        description="ナナカファーム 農作業日報パイプライン"
-    )
-    parser.add_argument("--setup",        action="store_true",
-                        help="Notion DBを初期セットアップ（初回のみ）")
-    parser.add_argument("--import",       dest="import_json", metavar="FILE",
-                        help="JSON → Notion インポート")
-    parser.add_argument("--export-neo4j", dest="export_neo4j", metavar="FILE",
-                        help="Notion → Neo4j Cypher エクスポート")
-    parser.add_argument("--run-neo4j",    dest="run_neo4j",   metavar="FILE",
-                        help="CypherファイルをNeo4jに直接実行")
+        description="ナナカファーム 農作業日報パイプライン",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+コマンド例:
+  # 今日分インポート + 日報生成（日次ショートカット）
+  python nanaka_farm_pipeline.py --today
 
-    # ── 新規追加：GitHub Gist → Neo4j 直接インポート ──
+  # 週次インポート
+  python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
+
+  # 日報生成（指定日）
+  python nanaka_farm_pipeline.py --report-daily 2026-03-27
+
+  # 週報生成 → Notion
+  python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27
+
+  # 可視化HTML生成
+  python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
+        """
+    )
+
+    # ── 日次ショートカット ──
+    parser.add_argument("--today",        action="store_true",
+                        help="今日分インポート + 日報生成（日次・任意）")
+
+    # ── インポート ──
     parser.add_argument("--import-gist",  action="store_true",
-                        help="GitHub Gist → Neo4j 直接インポート（週次自動化）")
+                        help="GitHub Gist → Neo4j 直接インポート（週次）")
     parser.add_argument("--from",         dest="from_date",   metavar="YYYY-MM-DD",
-                        help="取得開始日（--import-gist と共に使用）")
+                        help="開始日")
     parser.add_argument("--to",           dest="to_date",     metavar="YYYY-MM-DD",
-                        help="取得終了日（--import-gist と共に使用）")
+                        help="終了日")
     parser.add_argument("--dry-run",      action="store_true",
-                        help="Neo4jへの書き込みを行わず確認のみ（--import-gist と共に使用）")
+                        help="書き込みなしで動作確認（--import-gist と共に使用）")
+
+    # ── レポート ──
+    parser.add_argument("--report-daily", dest="report_daily", metavar="YYYY-MM-DD",
+                        help="日報生成 → REPORT_OUTPUT_DIR に保存")
+    parser.add_argument("--report-weekly",action="store_true",
+                        help="週報生成 → Notion（--from と --to が必要）")
+    parser.add_argument("--report-monthly",dest="report_monthly", nargs=2,
+                        metavar=("YEAR","MONTH"),
+                        help="月報生成 → Notion（将来実装）")
+
+    # ── 可視化 ──
+    parser.add_argument("--visualize",    action="store_true",
+                        help="Neo4j → Plotly HTML 可視化（--from と --to が必要）")
+
+    # ── 旧フロー（互換性のため残存） ──
+    parser.add_argument("--setup",        action="store_true",
+                        help="[旧] Notion DBセットアップ")
+    parser.add_argument("--import",       dest="import_json", metavar="FILE",
+                        help="[旧] JSON → Notion インポート")
+    parser.add_argument("--export-neo4j", dest="export_neo4j", metavar="FILE",
+                        help="[旧] Notion → Neo4j Cypher エクスポート")
+    parser.add_argument("--run-neo4j",    dest="run_neo4j",   metavar="FILE",
+                        help="[旧] CypherファイルをNeo4jに直接実行")
 
     args = parser.parse_args()
 
-    if args.setup:
+    if args.today:
+        run_today()
+    elif args.import_gist:
+        if not args.from_date or not args.to_date:
+            parser.error("--import-gist には --from と --to が必要です")
+        import_from_gist(args.from_date, args.to_date, dry_run=args.dry_run)
+    elif args.report_daily:
+        report_daily(args.report_daily)
+    elif args.report_weekly:
+        if not args.from_date or not args.to_date:
+            parser.error("--report-weekly には --from と --to が必要です")
+        report_weekly(args.from_date, args.to_date)
+    elif args.report_monthly:
+        print("⚠️  --report-monthly は将来実装予定です。")
+    elif args.visualize:
+        if not args.from_date or not args.to_date:
+            parser.error("--visualize には --from と --to が必要です")
+        visualize_sessions(args.from_date, args.to_date)
+    elif args.setup:
         setup_notion_db()
     elif args.import_json:
         import_json_to_notion(args.import_json)
@@ -781,10 +1556,6 @@ def main():
         export_neo4j(args.export_neo4j)
     elif args.run_neo4j:
         run_neo4j(args.run_neo4j)
-    elif args.import_gist:
-        if not args.from_date or not args.to_date:
-            parser.error("--import-gist には --from と --to が必要です")
-        import_from_gist(args.from_date, args.to_date, dry_run=args.dry_run)
     else:
         parser.print_help()
 

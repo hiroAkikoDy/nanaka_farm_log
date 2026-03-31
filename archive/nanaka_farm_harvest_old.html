@@ -148,49 +148,18 @@
         </optgroup>
       </select>
     </div>
-    <div class="num-row">
-      <div class="fg">
-        <label class="fl">収穫開始時刻</label>
-        <select id="f-harvest-time">
-          <option value="">未設定</option>
-        </select>
-      </div>
-      <div class="fg">
-        <label class="fl">主作業者（JOINキー）</label>
-        <input type="text" id="f-primary-worker" list="worker-list2" placeholder="ひろあき" autocomplete="off">
-        <datalist id="worker-list2">
-          <option value="ひろあき"><option value="ゆかり"><option value="その他">
-        </datalist>
-      </div>
-    </div>
     <div class="fg">
-      <label class="fl">追加作業者（任意）</label>
-      <input type="text" id="f-sub-workers" list="worker-list3" placeholder="ゆかり など" autocomplete="off">
-      <datalist id="worker-list3">
-        <option value="ゆかり"><option value="ひろあき"><option value="その他">
-      </datalist>
-    </div>
-
-    <!-- ロット自動推定パネル（案A + 案C） -->
-    <div class="derived" id="lot-panel" style="margin-bottom:8px;">
-      <div class="derived-title" style="display:flex;justify-content:space-between;align-items:center;">
-        <span>ロット推定</span>
-        <span id="lot-hint" style="font-size:9px;color:var(--text3);">日付・圃場を入力すると自動推定</span>
-      </div>
-      <div id="lot-suggestion" style="font-size:11px;color:var(--text2);padding:4px 0;">—</div>
-      <div style="margin-top:6px;">
-        <label class="fl">ロットID（確認・手動変更可）</label>
-        <select id="f-lot">
-          <option value="">未設定</option>
-          <option>LOT-2026-KURESON-KM-01</option>
-          <option>LOT-2026-KURESON-KJ-01</option>
-          <option>LOT-2026-KONEGI-KM-01</option>
-          <option>LOT-2026-KABOCHA-KM-01</option>
-          <option>LOT-2026-SUIZENJI-KJ-01</option>
-          <option>LOT-2026-KUUSINSAI-KJ-01</option>
-          <option>LOT-2026-NEGINAE-KM-01</option>
-        </select>
-      </div>
+      <label class="fl">ロットID（任意）</label>
+      <select id="f-lot">
+        <option value="">未設定</option>
+        <option>LOT-2026-KURESON-KM-01</option>
+        <option>LOT-2026-KURESON-KJ-01</option>
+        <option>LOT-2026-KONEGI-KM-01</option>
+        <option>LOT-2026-KABOCHA-KM-01</option>
+        <option>LOT-2026-SUIZENJI-KJ-01</option>
+        <option>LOT-2026-KUUSINSAI-KJ-01</option>
+        <option>LOT-2026-NEGINAE-KM-01</option>
+      </select>
     </div>
 
     <div class="num-row">
@@ -214,6 +183,10 @@
       </div>
     </div>
     <div class="fg">
+      <label class="fl">作業者数（人）</label>
+      <input type="number" id="f-workers" min="1" step="1" placeholder="1" value="1">
+    </div>
+    <div class="fg">
       <label class="fl">メモ（任意）</label>
       <textarea id="f-notes" placeholder="気づいたことなど"></textarea>
     </div>
@@ -226,7 +199,7 @@
       <div class="derived-row"><span>kg / ケース</span><span class="derived-val" id="d-kgcase">— kg</span></div>
     </div>
 
-    <button id="abtn" class="abtn" onclick="addRecord()">＋ 記録を追加</button>
+    <button class="abtn" onclick="addRecord()">＋ 記録を追加</button>
 
     <!-- エクスポート -->
     <div class="exp-area">
@@ -264,62 +237,8 @@ const STORAGE_KEY = 'nanaka_harvest_records';
 // ─── 状態 ────────────────────────────────────────────────────────────────────
 let records = [];
 let activeFilter = 'all';
-let editingId = null;
 
-// ─── CropLotマスタ（Neo4jのデータを反映） ─────────────────────────────────
-const LOTS = [
-  { id:'LOT-2026-KURESON-KM-01', crop:'クレソン',  location:'熊本市',
-    fields:['クレソン圃場A','クレソン圃場A（成道寺谷）'],
-    from:'2025-12-01', to:'2026-04-30', label:'クレソン_熊本市' },
-  { id:'LOT-2026-KURESON-KJ-01', crop:'クレソン',  location:'久住',
-    fields:['クレソン圃場B','クレソン圃場B（お手水）','成道寺谷'],
-    from:'2026-05-30', to:'2026-12-30', label:'クレソン_久住' },
-  { id:'LOT-2026-KONEGI-KM-01',  crop:'小ねぎ',   location:'熊本市 10a畑',
-    fields:['おちょうず_04'],
-    from:'2026-05-15', to:'2026-07-30', label:'小ねぎ_熊本市' },
-  { id:'LOT-2026-KABOCHA-KM-01', crop:'かぼちゃ等',location:'熊本市',
-    fields:['はたのはらハウス_16'],
-    from:'2026-08-01', to:'2026-10-31', label:'かぼちゃ_熊本市' },
-  { id:'LOT-2026-SUIZENJI-KJ-01',crop:'水前寺菜', location:'久住 特殊水田',
-    fields:['くぼ_17','くぼ_18'],
-    from:'2026-06-01', to:'2026-09-30', label:'水前寺菜_久住' },
-  { id:'LOT-2026-KUUSINSAI-KJ-01',crop:'空芯菜',  location:'久住 特殊水田',
-    fields:['くぼ_17','くぼ_18'],
-    from:'2026-06-01', to:'2026-09-30', label:'空芯菜_久住' },
-  { id:'LOT-2026-NEGINAE-KM-01', crop:'ねぎ苗',   location:'熊本市 10a畑',
-    fields:['おちょうず_01','おちょうず_02','おちょうず_03'],
-    from:'2026-09-15', to:'2026-10-30', label:'ねぎ苗_熊本市' },
-];
-
-function suggestLot(date, field) {
-  if (!date || !field) return null;
-  const matches = LOTS.filter(l =>
-    date >= l.from && date <= l.to &&
-    l.fields.some(f => field.includes(f) || f.includes(field.split('（')[0]))
-  );
-  return matches.length === 1 ? matches[0] : null;
-}
-
-function onDateOrFieldChange() {
-  const date  = document.getElementById('f-date').value;
-  const field = document.getElementById('f-field').value;
-  const lot   = suggestLot(date, field);
-  const hint  = document.getElementById('lot-hint');
-  const sug   = document.getElementById('lot-suggestion');
-  const sel   = document.getElementById('f-lot');
-  if (lot) {
-    sug.innerHTML = `<span style="color:var(--accent2);font-weight:500;">▶ ${lot.label}</span>
-      <span style="color:var(--text3);font-size:9px;margin-left:6px;">${lot.crop} / ${lot.location}</span>`;
-    hint.textContent = '自動推定 — 変更可';
-    if (!sel.value) sel.value = lot.id;
-  } else if (date && field) {
-    sug.textContent = '該当ロットなし — 手動で選択してください';
-    hint.textContent = '手動設定';
-  } else {
-    sug.textContent = '—';
-    hint.textContent = '日付・圃場を入力すると自動推定';
-  }
-}
+// ─── ユーティリティ ───────────────────────────────────────────────────────────
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
 const round1 = v => Math.round(v * 10) / 10;
 const round0 = v => Math.round(v);
@@ -367,77 +286,35 @@ function updateDerived() {
   dk.textContent = (h > 0 && c > 0) ? round1(h / c) + ' kg' : '— kg';
 }
 
-// ─── 追加・編集・削除 ──────────────────────────────────────────────────────────
+// ─── 追加・削除 ───────────────────────────────────────────────────────────────
 function addRecord() {
-  const date  = document.getElementById('f-date').value;
-  const field = document.getElementById('f-field').value;
-  const hkg   = document.getElementById('f-harvest-kg').value;
+  const date   = document.getElementById('f-date').value;
+  const field  = document.getElementById('f-field').value;
+  const hkg    = document.getElementById('f-harvest-kg').value;
 
   if (!date)  { toast('日付を入力してください'); return; }
   if (!field) { toast('圃場を選択してください'); return; }
   if (!hkg)   { toast('収穫重量を入力してください'); return; }
 
-  const data = {
+  const rec = {
+    id:            uid(),
     date,
     field,
-    harvest_time:    document.getElementById('f-harvest-time').value,
-    primary_worker:  document.getElementById('f-primary-worker').value.trim() || 'ひろあき',
-    sub_workers:     document.getElementById('f-sub-workers').value.trim(),
-    lot_id:          document.getElementById('f-lot').value,
-    cases:           parseInt(document.getElementById('f-cases').value) || 0,
-    harvest_kg:      parseFloat(hkg),
-    product_kg:      parseFloat(document.getElementById('f-product-kg').value) || null,
-    discard_cases:   parseInt(document.getElementById('f-discard-cases').value) || null,
-    notes:           document.getElementById('f-notes').value.trim(),
+    lot_id:        document.getElementById('f-lot').value,
+    cases:         parseInt(document.getElementById('f-cases').value) || 0,
+    harvest_kg:    parseFloat(hkg),
+    product_kg:    parseFloat(document.getElementById('f-product-kg').value) || null,
+    discard_cases: parseInt(document.getElementById('f-discard-cases').value) || null,
+    workers:       parseInt(document.getElementById('f-workers').value) || 1,
+    notes:         document.getElementById('f-notes').value.trim(),
+    created_at:    new Date().toISOString(),
   };
 
-  if (editingId) {
-    const idx = records.findIndex(r => r.id === editingId);
-    if (idx !== -1) {
-      records[idx] = { ...records[idx], ...data };
-    }
-    editingId = null;
-    document.getElementById('abtn').textContent = '＋ 記録を追加';
-    toast('記録を更新しました');
-  } else {
-    records.unshift({ id: uid(), ...data, created_at: new Date().toISOString() });
-    toast('記録を追加しました');
-  }
-
+  records.unshift(rec);
   save();
   clearForm();
   render();
-}
-
-function editRecord(id) {
-  const r = records.find(r => r.id === id);
-  if (!r) return;
-  document.getElementById('f-date').value            = r.date;
-  document.getElementById('f-field').value           = r.field;
-  document.getElementById('f-harvest-time').value    = r.harvest_time || '';
-  document.getElementById('f-primary-worker').value  = r.primary_worker || '';
-  document.getElementById('f-sub-workers').value     = r.sub_workers || '';
-  document.getElementById('f-lot').value             = r.lot_id || '';
-  document.getElementById('f-cases').value           = r.cases || '';
-  document.getElementById('f-harvest-kg').value      = r.harvest_kg || '';
-  document.getElementById('f-product-kg').value      = r.product_kg ?? '';
-  document.getElementById('f-discard-cases').value   = r.discard_cases || '';
-  document.getElementById('f-notes').value           = r.notes || '';
-  onDateOrFieldChange();
-  editingId = id;
-  document.getElementById('abtn').textContent = '✎ 更新';
-  updateDerived();
-  // フォームまでスクロール
-  document.querySelector('.form-panel').scrollTo({ top: 0, behavior: 'smooth' });
-  toast('編集中 — 変更後「更新」を押してください');
-  render();
-}
-
-function cancelEdit() {
-  editingId = null;
-  document.getElementById('abtn').textContent = '＋ 記録を追加';
-  clearForm();
-  render();
+  toast('記録を追加しました');
 }
 
 function delRecord(id) {
@@ -447,13 +324,11 @@ function delRecord(id) {
 }
 
 function clearForm() {
-  ['f-harvest-time','f-primary-worker','f-sub-workers',
-   'f-cases','f-harvest-kg','f-product-kg','f-discard-cases','f-notes'].forEach(id => {
+  ['f-cases','f-harvest-kg','f-product-kg','f-discard-cases','f-notes'].forEach(id => {
     document.getElementById(id).value = '';
   });
   document.getElementById('f-lot').value = '';
-  document.getElementById('lot-suggestion').textContent = '—';
-  document.getElementById('lot-hint').textContent = '日付・圃場を入力すると自動推定';
+  document.getElementById('f-workers').value = '1';
   updateDerived();
 }
 
@@ -505,21 +380,14 @@ function renderList() {
 
   el.innerHTML = filtered.map(r => {
     const d = calcDerived(r);
-    const isEditing = r.id === editingId;
     const yieldClass = d.yield_pct === null ? '' : d.yield_pct >= 70 ? 'good' : d.yield_pct >= 50 ? '' : 'warn';
-    const cardStyle = isEditing
-      ? 'border-color:var(--accent2);background:var(--bg2);'
-      : '';
     return `
-    <div class="rec-card" style="${cardStyle}" onclick="editRecord('${r.id}')">
+    <div class="rec-card" onclick="">
       <div class="rec-head">
-        <span class="rec-date">${isEditing ? '✎ ' : ''}${r.date}${r.harvest_time ? ' '+r.harvest_time : ''}</span>
+        <span class="rec-date">${r.date}</span>
         <span class="rec-field">${r.field}</span>
         ${r.lot_id ? `<span class="rec-lot">${r.lot_id.replace('LOT-2026-','')}</span>` : ''}
-        ${isEditing
-          ? `<button class="del-btn" style="color:var(--text2);border-color:var(--border2);" onclick="event.stopPropagation();cancelEdit()">取消</button>`
-          : `<button class="del-btn" onclick="event.stopPropagation();delRecord('${r.id}')">✕</button>`
-        }
+        <button class="del-btn" onclick="event.stopPropagation();delRecord('${r.id}')">✕</button>
       </div>
       <div class="rec-nums">
         <div class="rec-num">
@@ -535,8 +403,8 @@ function renderList() {
           <div class="rec-num-l">製品 kg</div>
         </div>
         <div class="rec-num">
-          <div class="rec-num-v" style="font-size:10px;">${r.primary_worker || r.workers || '—'}</div>
-          <div class="rec-num-l">主作業者</div>
+          <div class="rec-num-v">${r.workers}</div>
+          <div class="rec-num-l">作業者</div>
         </div>
       </div>
       <div class="rec-derived">
@@ -612,18 +480,6 @@ function toast(msg) {
 }
 
 // ─── 初期化 ───────────────────────────────────────────────────────────────────
-// 収穫時刻セレクト初期化（30分刻み 5:00〜20:30）
-const tSel = document.getElementById('f-harvest-time');
-for (let m = 5*60; m <= 20*60+30; m += 30) {
-  const o = document.createElement('option');
-  o.value = o.textContent = m2t(m);
-  tSel.appendChild(o);
-}
-
-// 日付・圃場変更でロット自動推定
-document.getElementById('f-date').addEventListener('change', onDateOrFieldChange);
-document.getElementById('f-field').addEventListener('change', onDateOrFieldChange);
-
 load();
 const today = new Date();
 const y  = today.getFullYear();
