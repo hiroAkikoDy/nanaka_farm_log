@@ -1184,6 +1184,54 @@ def _fmt_hm(minutes: int) -> str:
     return f"{h}h{m}m"
 
 
+# ─── 圃場管理チェック：農薬散布・施肥 経過日数 ─────────────────────────────────────
+
+def _check_field_maintenance():
+    """
+    クレソン圃場の農薬散布・施肥経過日数をチェックする。
+    返り値: [{'field': 'クレソン圃場A', 'task': '農薬散布', 'last_date': '2026-03-27',
+              'days': 6, 'status': '✅ 正常（6日経過）', 'level': 'ok'}, ...]
+    """
+    driver = _neo4j_driver()
+    with driver.session() as s:
+        result = s.run("""
+            MATCH (ws:WorkSession)
+            WHERE ws.task IN ['農薬散布', '施肥']
+              AND ws.field CONTAINS 'クレソン'
+            WITH ws.field AS 圃場,
+                 ws.task AS 作業種別,
+                 max(ws.date) AS 最終実施日
+            WITH 圃場, 作業種別, 最終実施日,
+                 duration.inDays(date(最終実施日), date()).days AS 経過日数
+            RETURN 圃場 AS field, 作業種別 AS task, 最終実施日 AS last_date, 経過日数 AS days,
+                   CASE
+                     WHEN 経過日数 >= 14 THEN 'alert'
+                     WHEN 経過日数 >= 7  THEN 'warning'
+                     ELSE 'ok'
+                   END AS level
+            ORDER BY 経過日数 DESC
+        """)
+        records = []
+        for r in result:
+            days = r['days']
+            if days >= 14:
+                status = f'⚠ 要対応（{days}日経過）'
+            elif days >= 7:
+                status = f'△ 注意（{days}日経過）'
+            else:
+                status = f'✅ 正常（{days}日経過）'
+            records.append({
+                'field': r['field'],
+                'task': r['task'],
+                'last_date': r['last_date'],
+                'days': days,
+                'status': status,
+                'level': r['level'],
+            })
+    driver.close()
+    return records
+
+
 # ─── --report-daily：日報生成 → Google Driveフォルダに保存 ────────────────────
 
 def report_daily(date: str):
@@ -1233,6 +1281,19 @@ def report_daily(date: str):
                   for kw in ['虫','病','枯','倒','ロス','故障','異常','注意','確認']))]
 
     date_label = _fmt_date(date)
+
+    # 圃場管理チェック
+    field_records = _check_field_maintenance()
+    field_check_html = ''
+    if field_records:
+        # 14日以上のレコードがある場合は背景を黄色で強調
+        has_alert = any(r['level'] == 'alert' for r in field_records)
+        bg_style = 'background:#fff3cd;' if has_alert else 'background:#f8f8f6;'
+        items = ''.join(
+            f'<li style="margin:4px 0">{r["field"]} - <b>{r["task"]}</b>: 最終{r["last_date"]}（{r["days"]}日経过） {r["status"]}</li>'
+            for r in field_records
+        )
+        field_check_html = f'<div style="{bg_style}border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:10px 14px;margin:14px 0"><b>🌾 圃場管理チェック</b><ul style="margin:6px 0 0 16px;font-size:12px">{items}</ul></div>'
 
     # ── HTMLレンダリング ──────────────────────────────────────────────────────
     def tag(t, content, style=''):
@@ -1304,6 +1365,7 @@ th{{font-size:10px;color:#aaa;text-align:left;padding:4px 8px;border-bottom:1px 
   <div class="stat"><div class="stat-n">{ratio_html}</div><div class="stat-l">後工程比率</div></div>
 </div>
 
+{field_check_html}
 {incident_html}
 
 <div class="card">
@@ -1637,12 +1699,38 @@ def run_today():
     print(f"\n🌿 ナナカファーム --today ({date_label})\n")
 
     # Step1: 今日分をGistからインポート
-    print("【Step 1/2】 Gist → Neo4j インポート")
+    print("【Step 1/3】 Gist → Neo4j インポート")
     import_from_gist(today, today)
 
     # Step2: 日報生成
-    print("\n【Step 2/2】 日報生成")
+    print("\n【Step 2/3】 日報生成")
     report_daily(today)
+
+    # Step3: 圃場管理チェック
+    print("\n【Step 3/3】 圃場管理チェック")
+    records = _check_field_maintenance()
+    if records:
+        print("  農薬散布・施肥の経過日数:")
+        for r in records:
+            field = r['field']
+            task = r['task']
+            last_date = r['last_date']
+            days = r['days']
+            status = r['status']
+
+            # 色付け（14日以上は赤字で強調）
+            color_code = ''
+            reset_code = ''
+            if days >= 14:
+                color_code = '\033[91m'  # 赤
+                reset_code = '\033[0m'
+            elif days >= 7:
+                color_code = '\033[93m'  # 黄
+                reset_code = '\033[0m'
+
+            print(f"    {field}  {task}  最終: {last_date}  {days}日経過  {color_code}{status}{reset_code}")
+    else:
+        print("  データがありません。")
 
     print(f"\n{'='*50}")
     print(f"✅ --today 完了（{date_label}）")
