@@ -220,9 +220,28 @@ NOTION_TOKEN=secret_xxxx
 NOTION_PARENT_PAGE_ID=32b2dfb6-2835-816a-9d5f-c45126e61325
 ```
 
-### メインコマンド：--import-gist
+## pipeline.py コマンド体系
 
-**GitHub Gist → Neo4j 直接インポート。これが週次自動化の核心です。**
+```bash
+# 【日次】作業後・任意（今日分Gistインポート + 日報HTML生成）
+python nanaka_farm_pipeline.py --today
+
+# 【週次】週末・必須（Gistから期間を指定してインポート）
+python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
+python nanaka_farm_pipeline.py --import-gist --from DATE --to DATE --dry-run
+
+# 【レポート生成】インポート後に実行
+python nanaka_farm_pipeline.py --report-daily 2026-03-27      # 日報HTML
+python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27    # 週報Notion
+python nanaka_farm_pipeline.py --report-monthly --year 2026 --month 3              # 月報Notion
+python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27       # ガントチャート
+```
+
+---
+
+### データインポート
+
+**--import-gist：GitHub Gist → Neo4j 直接インポート。週次自動化の核心です。**
 
 ```bash
 # まずdry-runで確認
@@ -244,6 +263,86 @@ Step 5: HarvestRecordノードをNeo4jにMERGEしJOIN照合
 ```
 
 **冪等性：** 同じコマンドを何度実行しても重複しません（MERGE文で保証）。
+
+---
+
+### 日報生成（--report-daily）
+
+指定した日の作業記録をHTML形式で出力します。インシデント振り返りに使用。
+
+```bash
+python nanaka_farm_pipeline.py --report-daily 2026-03-27
+```
+
+**出力先：** `reports/nanaka_daily_YYYY-MM-DD.html`
+
+**内容：**
+- 当日の作業セッション一覧（タイムライン表示）
+- 収穫記録がある場合は収穫データも表示
+- Google Drive同期フォルダに自動保存（長期保存用）
+
+**日次ショートカット：**
+```bash
+python nanaka_farm_pipeline.py --today
+```
+今日分のGistインポート＋日報HTML生成をまとめて実行。
+
+---
+
+### 週報生成（--report-weekly）
+
+1週間の作業記録を集計し、Notionページとして出力します。
+
+```bash
+python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27
+```
+
+**出力先：** Notion（`NOTION_PARENT_PAGE_ID`の配下に自動作成）
+
+**内容：**
+- 期間内の作業時間集計（日別・作業別）
+- 作業者別の実働時間
+- 収穫データのサマリー（収穫量・歩留まり）
+- 後工程比率（ボトルネック分析）
+- 輪作計画と栽培ロットの進捗
+
+**出力形式：** NotionページURLがコンソールに表示されるので、ブラウザで開いて確認。
+
+---
+
+### 月報生成（--report-monthly）
+
+1ヶ月の作業記録を集計し、Notionページとして出力します。
+
+```bash
+python nanaka_farm_pipeline.py --report-monthly --year 2026 --month 3
+```
+
+**出力先：** Notion（`NOTION_PARENT_PAGE_ID`の配下に自動作成）
+
+**内容：**
+- 月間作業時間の推移
+- 作業内容別の集計（栽培管理・収穫調整・事務など）
+- 圃場別の作業時間
+- 収穫データの月間サマリー
+- 作業者別の集計
+
+---
+
+### 可視化（--visualize）
+
+ガントチャートと後工程比率グラフを含むHTMLレポートを生成します。
+
+```bash
+python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
+```
+
+**出力先：** `reports/nanaka_visualize_YYYY-MM-DD_to_YYYY-MM-DD.html`
+
+**内容：**
+- ガントチャート（日別・作業内容別のタイムライン）
+- 後工程比率グラフ（収穫時間に対する後工程時間の比）
+- 作業時間分布の可視化
 
 ### exit コード
 
@@ -346,9 +445,19 @@ ORDER BY days_after
   nanaka_farm_harvest.html で収穫記録を入力（収穫した日のみ）
   ☁ Gistに保存（両アプリ・必ず実行）
 
-【週末（コマンド1本）】
+【週末】
+  # 1. GistからNeo4jにインポート
   python nanaka_farm_pipeline.py --import-gist --from YYYY-MM-DD --to YYYY-MM-DD
-  → Gistから自動取得 → Neo4jに登録 → 完了
+
+  # 2. 週報をNotionに生成
+  python nanaka_farm_pipeline.py --report-weekly --from YYYY-MM-DD --to YYYY-MM-DD
+
+  # 3. （オプション）可視化HTMLを生成
+  python nanaka_farm_pipeline.py --visualize --from YYYY-MM-DD --to YYYY-MM-DD
+
+【月末】
+  # 月報をNotionに生成
+  python nanaka_farm_pipeline.py --report-monthly --year YYYY --month M
 
 【随時】
   Neo4j Desktop で分析クエリを実行
