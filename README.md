@@ -1,6 +1,101 @@
 # ナナカファーム 農業記録システム README
 
-**最終更新：2026-03-30**
+**最終更新：2026-04-02**
+
+---
+
+## ⚡ クイックスタート — 毎日・毎週やること
+
+### 📅 毎日（作業後）
+
+```
+① nanaka_farm_log.html をブラウザで開いて作業を入力
+② 収穫した日は nanaka_farm_harvest.html にも入力
+③ 両アプリで「☁ Gistに保存」ボタンを押す  ← 必ず！
+```
+
+作業記録を入力したらすぐ日報を確認したい場合：
+
+```powershell
+python nanaka_farm_pipeline.py --today
+```
+
+→ 今日分をGistから取り込み＋日報HTMLを自動生成  
+→ 保存先：`reports\nanaka_daily_YYYY-MM-DD.html`（Google Drive同期）
+
+---
+
+### 📆 毎週末（土日）
+
+**ステップ1：先週分をNeo4jに取り込む**
+
+```powershell
+python nanaka_farm_pipeline.py --import-gist --from 2026-03-28 --to 2026-04-03
+```
+
+↑ 日付は先週の月曜〜日曜に変える
+
+**ステップ2：週報をNotionに生成する**
+
+```powershell
+python nanaka_farm_pipeline.py --report-weekly --from 2026-03-28 --to 2026-04-03
+```
+
+→ Notionに週報ページが自動作成される
+
+**ステップ3：（任意）可視化グラフを生成する**
+
+```powershell
+python nanaka_farm_pipeline.py --visualize --from 2026-03-28 --to 2026-04-03
+```
+
+→ 保存先：`reports\nanaka_viz_YYYY-MM-DD_YYYY-MM-DD.html`
+
+---
+
+### 📄 日報を指定日で作りたいとき
+
+```powershell
+python nanaka_farm_pipeline.py --report-daily 2026-03-27
+```
+
+→ 保存先：`reports\nanaka_daily_2026-03-27.html`  
+→ 用途：インシデント振り返り・農薬散布記録の確認
+
+---
+
+### 🔍 動作確認したいとき（書き込みなし）
+
+```powershell
+python nanaka_farm_pipeline.py --import-gist --from 2026-03-28 --to 2026-04-03 --dry-run
+```
+
+→ Neo4jへの書き込みを行わずGistからのデータ取得・件数確認だけ実行
+
+---
+
+### 📊 コマンド早見表
+
+| コマンド | タイミング | 何をするか | 出力先 |
+|---|---|---|---|
+| `--today` | 毎日（任意） | 今日分取込 + 日報生成 | `reports/` フォルダ |
+| `--import-gist` | 毎週末（必須） | GistからNeo4jに取込 | Neo4j DB |
+| `--report-daily DATE` | 随時 | 指定日の日報HTML | `reports/` フォルダ |
+| `--report-weekly` | 毎週末 | 週報生成 | Notion |
+| `--visualize` | 毎週末（任意） | ガントチャート＋比率グラフ | `reports/` フォルダ |
+
+---
+
+### ⚠ よくあるエラー
+
+| エラー | 原因 | 対処 |
+|---|---|---|
+| `Neo4jに接続できません` | Neo4j Desktopが停止中 | Neo4j DesktopでDBを「Start」してから再実行 |
+| `GIST_TOKENが設定されていません` | .envファイルの設定漏れ | `.env` を確認 |
+| `期間内にデータがありません` | Gist保存忘れ or 日付ミス | `--dry-run` で件数確認 |
+| 同じ期間を2回実行してしまった | — | 問題なし（重複しない） |
+
+---
 
 ---
 
@@ -34,6 +129,9 @@ nanaka_farm_lots.html       栽培ロット確認ビューア（参照のみ）
 nanaka_farm_pipeline.py     Gist → Neo4j 連携スクリプト
 .env                        環境変数（要作成）
 README.md                   このファイル
+reports/                    日報・可視化HTML（Google Drive同期）
+backup/                     Gist自動DLのJSONバックアップ
+archive/                    旧バージョン保管
 ```
 
 ---
@@ -85,6 +183,7 @@ README.md                   このファイル
 |---|---|
 | 作業者名 | datalistの候補から選ぶ。複数人は「ひろあき、ゆかり」 |
 | 圃場名 | セレクトボックスから選ぶ（自由入力しない） |
+| メモの小区画記録 | 「谷7」「谷１」など統一した書き方で記録する |
 
 ### 作業内容グループ
 
@@ -199,7 +298,7 @@ JOIN KEY = date + harvest_time + primary_worker
 ### セットアップ（初回のみ）
 
 ```bash
-pip install requests python-dotenv neo4j
+pip install requests python-dotenv neo4j plotly
 ```
 
 `.env` ファイルを以下の内容で作成してください。
@@ -208,141 +307,20 @@ pip install requests python-dotenv neo4j
 # GitHub Gist（必須）
 GIST_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxx
 GIST_ID=651c10b2d472232490675b1f9e2276b7
-GIST_ID_HARVEST=651c10b2d472232490675b1f9e2276b7   # 同じGistでも可
+GIST_ID_HARVEST=651c10b2d472232490675b1f9e2276b7
 
 # Neo4j（必須）
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
 
-# Notion（手動で貼り付ける場合は不要）
+# 日報保存先（Google Drive同期フォルダ）
+REPORT_OUTPUT_DIR=C:\Users\Public\Documents\google drive desktop\nanaka_farm_log\reports
+
+# Notion（週報生成用）
 NOTION_TOKEN=secret_xxxx
 NOTION_PARENT_PAGE_ID=32b2dfb6-2835-816a-9d5f-c45126e61325
 ```
-
-## pipeline.py コマンド体系
-
-```bash
-# 【日次】作業後・任意（今日分Gistインポート + 日報HTML生成）
-python nanaka_farm_pipeline.py --today
-
-# 【週次】週末・必須（Gistから期間を指定してインポート）
-python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
-python nanaka_farm_pipeline.py --import-gist --from DATE --to DATE --dry-run
-
-# 【レポート生成】インポート後に実行
-python nanaka_farm_pipeline.py --report-daily 2026-03-27      # 日報HTML
-python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27    # 週報Notion
-python nanaka_farm_pipeline.py --report-monthly --year 2026 --month 3              # 月報Notion
-python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27       # ガントチャート
-```
-
----
-
-### データインポート
-
-**--import-gist：GitHub Gist → Neo4j 直接インポート。週次自動化の核心です。**
-
-```bash
-# まずdry-runで確認
-python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27 --dry-run
-
-# 問題なければ本番実行
-python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
-```
-
-実行すると以下のステップが順番に走ります。
-
-```
-Step 0: UNIQUE制約確認・設定（最初に必ず実行）
-Step 1: GitHub GistからJSONを取得
-Step 2: 指定期間のレコードをフィルタ
-Step 3: 欠損日チェック（Gist保存忘れの警告）
-Step 4: WorkSessionノードをNeo4jにMERGE
-Step 5: HarvestRecordノードをNeo4jにMERGEしJOIN照合
-```
-
-**冪等性：** 同じコマンドを何度実行しても重複しません（MERGE文で保証）。
-
----
-
-### 日報生成（--report-daily）
-
-指定した日の作業記録をHTML形式で出力します。インシデント振り返りに使用。
-
-```bash
-python nanaka_farm_pipeline.py --report-daily 2026-03-27
-```
-
-**出力先：** `reports/nanaka_daily_YYYY-MM-DD.html`
-
-**内容：**
-- 当日の作業セッション一覧（タイムライン表示）
-- 収穫記録がある場合は収穫データも表示
-- Google Drive同期フォルダに自動保存（長期保存用）
-
-**日次ショートカット：**
-```bash
-python nanaka_farm_pipeline.py --today
-```
-今日分のGistインポート＋日報HTML生成をまとめて実行。
-
----
-
-### 週報生成（--report-weekly）
-
-1週間の作業記録を集計し、Notionページとして出力します。
-
-```bash
-python nanaka_farm_pipeline.py --report-weekly --from 2026-03-21 --to 2026-03-27
-```
-
-**出力先：** Notion（`NOTION_PARENT_PAGE_ID`の配下に自動作成）
-
-**内容：**
-- 期間内の作業時間集計（日別・作業別）
-- 作業者別の実働時間
-- 収穫データのサマリー（収穫量・歩留まり）
-- 後工程比率（ボトルネック分析）
-- 輪作計画と栽培ロットの進捗
-
-**出力形式：** NotionページURLがコンソールに表示されるので、ブラウザで開いて確認。
-
----
-
-### 月報生成（--report-monthly）
-
-1ヶ月の作業記録を集計し、Notionページとして出力します。
-
-```bash
-python nanaka_farm_pipeline.py --report-monthly --year 2026 --month 3
-```
-
-**出力先：** Notion（`NOTION_PARENT_PAGE_ID`の配下に自動作成）
-
-**内容：**
-- 月間作業時間の推移
-- 作業内容別の集計（栽培管理・収穫調整・事務など）
-- 圃場別の作業時間
-- 収穫データの月間サマリー
-- 作業者別の集計
-
----
-
-### 可視化（--visualize）
-
-ガントチャートと後工程比率グラフを含むHTMLレポートを生成します。
-
-```bash
-python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
-```
-
-**出力先：** `reports/nanaka_visualize_YYYY-MM-DD_to_YYYY-MM-DD.html`
-
-**内容：**
-- ガントチャート（日別・作業内容別のタイムライン）
-- 後工程比率グラフ（収穫時間に対する後工程時間の比）
-- 作業時間分布の可視化
 
 ### exit コード
 
@@ -375,18 +353,6 @@ python nanaka_farm_pipeline.py --visualize --from 2026-03-21 --to 2026-03-27
 
 ### よく使う分析クエリ
 
-**日別の実働時間**
-```cypher
-MATCH (ws:WorkSession)
-WHERE ws.date >= '2026-03-21' AND ws.date <= '2026-03-27'
-WITH ws.date AS date,
-     sum(ws.durationMin) AS totalMin,
-     sum(CASE WHEN ws.task IN ['休憩','昼食','移動']
-         THEN ws.durationMin ELSE 0 END) AS breakMin
-RETURN date, totalMin, totalMin - breakMin AS workMin
-ORDER BY date
-```
-
 **後工程比率（ボトルネック分析）**
 ```cypher
 MATCH (ws:WorkSession)
@@ -402,6 +368,23 @@ RETURN date, harvestMin, postMin,
 ORDER BY date
 ```
 
+**圃場別・農薬散布/施肥の経過日数チェック**
+```cypher
+MATCH (ws:WorkSession)
+WHERE ws.task IN ['農薬散布', '施肥']
+  AND ws.field CONTAINS 'クレソン'
+WITH ws.field AS 圃場, ws.task AS 作業種別, max(ws.date) AS 最終実施日
+WITH 圃場, 作業種別, 最終実施日,
+     duration.inDays(date(最終実施日), date()).days AS 経過日数
+RETURN 圃場, 作業種別, 最終実施日, 経過日数,
+       CASE
+         WHEN 経過日数 >= 14 THEN '⚠ 要対応（' + toString(経過日数) + '日経過）'
+         WHEN 経過日数 >= 7  THEN '△ 注意（' + toString(経過日数) + '日経過）'
+         ELSE '✅ 正常（' + toString(経過日数) + '日経過）'
+       END AS 状態
+ORDER BY 経過日数 DESC
+```
+
 **歩留まり率の時系列**
 ```cypher
 MATCH (h:HarvestRecord)
@@ -409,59 +392,6 @@ WHERE h.harvest_kg > 0 AND h.product_kg IS NOT NULL
 RETURN h.date, h.field,
        round(h.product_kg / h.harvest_kg * 100 * 10)/10 AS yield_pct
 ORDER BY h.date
-```
-
-**WorkSession と HarvestRecord の JOIN**
-```cypher
-MATCH (ws:WorkSession {task:"収穫"})
-MATCH (h:HarvestRecord)
-WHERE ws.date = h.date
-  AND ws.startTime = h.harvest_time
-  AND ws.worker CONTAINS h.primary_worker
-MERGE (ws)-[:MEASURED_AS]->(h)
-```
-
-**農薬散布後N日の歩留まり変化**
-```cypher
-MATCH (ws:WorkSession {task:"農薬散布"})
-MATCH (h:HarvestRecord)
-WHERE h.date > ws.date AND h.field CONTAINS 'クレソン'
-WITH duration.inDays(date(ws.date), date(h.date)).days AS days_after,
-     h.product_kg, h.harvest_kg
-WHERE days_after <= 14
-RETURN days_after,
-       avg(h.product_kg / h.harvest_kg * 100) AS avg_yield_pct,
-       count(h) AS records
-ORDER BY days_after
-```
-
----
-
-## 推奨運用フロー
-
-```
-【毎日】
-  nanaka_farm_log.html で作業記録を入力
-  nanaka_farm_harvest.html で収穫記録を入力（収穫した日のみ）
-  ☁ Gistに保存（両アプリ・必ず実行）
-
-【週末】
-  # 1. GistからNeo4jにインポート
-  python nanaka_farm_pipeline.py --import-gist --from YYYY-MM-DD --to YYYY-MM-DD
-
-  # 2. 週報をNotionに生成
-  python nanaka_farm_pipeline.py --report-weekly --from YYYY-MM-DD --to YYYY-MM-DD
-
-  # 3. （オプション）可視化HTMLを生成
-  python nanaka_farm_pipeline.py --visualize --from YYYY-MM-DD --to YYYY-MM-DD
-
-【月末】
-  # 月報をNotionに生成
-  python nanaka_farm_pipeline.py --report-monthly --year YYYY --month M
-
-【随時】
-  Neo4j Desktop で分析クエリを実行
-  結果をNotionやスクリーンショットで共有（手動）
 ```
 
 ---
@@ -476,8 +406,8 @@ localStorage（リアルタイム）
 GitHub Gist（クラウド）
     ↓ --import-gist（週末・コマンド1本）
 Neo4j（分析・知識グラフ・Single Source of Truth）
-    ↓ 手動でスクショ・コピー
-Notion（閲覧・共有）
+    ↓ --report-weekly / --report-daily
+Notion（週報・共有）/ Google Drive reports/フォルダ（日報・長期保存）
 ```
 
 ---
@@ -486,11 +416,10 @@ Notion（閲覧・共有）
 
 **Q. Neo4jが起動していないと言われる**
 Neo4j Desktop を開いてDBを「Start」してから再実行してください。
-エラーメッセージに接続先（bolt://localhost:7687）が表示されます。
 
 **Q. Gist保存を忘れた日があった**
 `--import-gist` 実行時に欠損日が警告表示されます。処理は継続します。
-手帳を見て後から `nanaka_farm_log.html` で遡入力 → 再度Gist保存してから再実行で解決します。
+手帳を見て後から遡入力 → Gist保存 → 再実行で解決します。
 
 **Q. 同じ期間を2回インポートしてしまった**
 問題ありません。MERGE文で冪等性が保証されているので重複しません。
@@ -500,8 +429,7 @@ Claudeに「○○という圃場（または作業）を追加して」と依�
 
 **Q. ロットIDが自動推定されない**
 収穫期間外または未登録圃場の場合は手動で選択してください。
-新ロットの追加はClaude + Neo4j MCPで対応できます。
 
 ---
 
-*ナナカファーム 農業記録システム / 2026-03-30*
+*ナナカファーム 農業記録システム / 2026-04-02*

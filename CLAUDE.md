@@ -45,7 +45,7 @@ nanaka_farm_log/              ← このフォルダ = プロジェクトルー�
 ├── nanaka_farm_log.html      ← 農作業記録 入力UI（メイン）
 ├── nanaka_farm_harvest.html  ← 収穫記録 入力UI
 ├── nanaka_farm_lots.html     ← 栽培ロットビューア（参照のみ）
-├── nanaka_farm_pipeline.py   ← メインパイプライン（63KB）
+├── nanaka_farm_pipeline.py   ← メインパイプライン
 ├── README.md
 ├── reports/                  ← 日報HTML（Google Drive同期・長期保存）
 │   └── nanaka_daily_YYYY-MM-DD.html
@@ -61,6 +61,7 @@ nanaka_farm_log/              ← このフォルダ = プロジェクトルー�
 # 日次（作業後・任意）
 python nanaka_farm_pipeline.py --today
 # → 今日分Gistインポート + 日報HTML → reports/フォルダに保存
+# → 圃場別・農薬散布/施肥の経過日数チェックも表示（14日以上で警告）
 
 # 週次インポート（週末・必須）
 python nanaka_farm_pipeline.py --import-gist --from 2026-03-21 --to 2026-03-27
@@ -86,7 +87,7 @@ python nanaka_farm_pipeline.py --export-neo4j output.cypher
 ## 環境変数（.env）
 
 ```
-GIST_TOKEN=ghp_xxxx               # GitHub PAT（gistスコープ）
+GIST_TOKEN=ghp_xxxx
 GIST_ID=651c10b2d472232490675b1f9e2276b7
 GIST_ID_HARVEST=651c10b2d472232490675b1f9e2276b7
 NEO4J_URI=bolt://localhost:7687
@@ -101,30 +102,30 @@ REPORT_OUTPUT_DIR=C:\Users\Public\Documents\google drive desktop\nanaka_farm_log
 
 ## Neo4j データベース（DB名：neo4j）
 
-### 現在のデータ量（2026-03-31時点）
-- WorkSession：78件（2026-03-21〜03-27）
-- HarvestRecord：2件（2026-03-28・03-29）
+### 現在のデータ量（2026-04-02時点）
+- WorkSession：78件以上（2026-03-21〜04-01）
+- HarvestRecord：2件以上
 - CropLot：7件（2026年プランB）
 
 ### スキーマ（WorkSession中心）
 
 ```cypher
 (WorkSession)
-  .id            // UNIQUE制約あり（例: "2026-03-21_07:30_ひろあき"）
+  .id            // UNIQUE制約あり
   .date          // "YYYY-MM-DD"（String型）
   .startTime     // "HH:MM"（String型）
   .endTime       // "HH:MM"（String型）
   .durationMin   // 分（Integer）
-  .task          // 作業内容（後述のTaskTypeと対応）
-  .field         // 圃場名
+  .task          // 作業内容
+  .field         // 圃場名（大分類：例 "クレソン圃場A"）
   .worker        // 作業者名
   .crop          // 作物名
-  .notes         // メモ（自由記述）
+  .notes         // メモ（小区画情報も含む。例："成道寺谷７。2ケース..."）
 
-(WorkSession)-[:ON_DATE]   ->(Date)
-(WorkSession)-[:TASK_TYPE] ->(TaskType)-[:MAPS_TO_CAVOC]->(WorkType)
-(WorkSession)-[:IN_FIELD]  ->(Field)
-(WorkSession)-[:BY_WORKER] ->(Worker)
+(WorkSession)-[:ON_DATE]    ->(Date)
+(WorkSession)-[:TASK_TYPE]  ->(TaskType)-[:MAPS_TO_CAVOC]->(WorkType)
+(WorkSession)-[:IN_FIELD]   ->(Field)
+(WorkSession)-[:BY_WORKER]  ->(Worker)
 (WorkSession)-[:MEASURED_AS]->(HarvestRecord)
 
 (HarvestRecord)
@@ -147,11 +148,71 @@ TaskType.name, Field.name, Worker.name
 date + harvest_time + primary_worker
 ```
 
+### 重要：fieldとnotesの関係
+- `field` = 大分類（例："クレソン圃場A"）
+- 小区画（成道寺谷１〜８など）は `notes` に自由記述
+- Cypherでの小区画抽出例：
+  ```cypher
+  CASE WHEN ws.notes CONTAINS '谷７' OR ws.notes CONTAINS '谷7'
+       THEN '成道寺谷７' ELSE '成道寺谷（その他）' END AS 小区画
+  ```
+
+---
+
+## 圃場別後工程比率の知見（2026-04-02時点）
+
+**ソクラテス式問答で明らかになった設計判断：**
+
+```
+当初の問い：「圃場データの精度を上げるべきか」
+
+結論：今すぐ圃場データ精度を上げる必要はない。
+      本当に必要なのは「消毒・施肥の経過日数の見える化」。
+      これは現在のデータで既に実現できる。
+```
+
+**圃場別後工程比率（工程改善後）：**
+- 成道寺谷１（主力）：平均4.3倍
+- 成道寺谷７：平均6.5倍（虫害対策未実施が原因と推定）
+- 目標：3倍以下
+
+**品質問題の検知タイミング：**
+- 目標：施肥・消毒のタイミング（数週間前）で検知
+- 現状：収穫後・調整中に発覚（遅すぎる）
+- 対策：`--today` 実行時に経過日数を自動チェック（実装予定）
+
+**将来の検討事項（データ蓄積後）：**
+- ベッドごとの収穫記録（nanaka_farm_harvest改修）
+- 写真記録（デジカメ → HarvestRecord.file_path）
+- 衛星データ活用（谷単位の生育差検出・JAXA MCP）
+
+---
+
+## 圃場別・農薬散布/施肥 経過日数チェッククエリ
+
+`--today` 実行時に自動実行する（実装予定）：
+
+```cypher
+MATCH (ws:WorkSession)
+WHERE ws.task IN ['農薬散布', '施肥']
+  AND ws.field CONTAINS 'クレソン'
+WITH ws.field AS 圃場,
+     ws.task AS 作業種別,
+     max(ws.date) AS 最終実施日
+WITH 圃場, 作業種別, 最終実施日,
+     duration.inDays(date(最終実施日), date()).days AS 経過日数
+RETURN 圃場, 作業種別, 最終実施日, 経過日数,
+       CASE
+         WHEN 経過日数 >= 14 THEN '⚠ 要対応（' + toString(経過日数) + '日経過）'
+         WHEN 経過日数 >= 7  THEN '△ 注意（' + toString(経過日数) + '日経過）'
+         ELSE '✅ 正常（' + toString(経過日数) + '日経過）'
+       END AS 状態
+ORDER BY 経過日数 DESC
+```
+
 ---
 
 ## CAVOCオントロジーマッピング（確定済み）
-
-TaskType → WorkType（MAPS_TO_CAVOC）のマッピング一覧：
 
 | TaskType | CAVOC ID | CAVOC名 |
 |---|---|---|
@@ -215,6 +276,7 @@ TaskType → WorkType（MAPS_TO_CAVOC）のマッピング一覧：
 4. **週報はNotion**：共有・閲覧用
 5. **Notionへの画像アップロードAPIは非対応**：スクリーンショットで手動貼り付け
 6. **WorkSessionとWorkInstanceは別ノード**：後者は旧システム（米作業等）の記録
+7. **fieldは大分類のみ**：小区画はnotesに記録。圃場精度向上は将来課題。
 
 ---
 
@@ -231,9 +293,9 @@ TaskType → WorkType（MAPS_TO_CAVOC）のマッピング一覧：
 ```
 後工程 = 調整・調整準備・洗浄・袋詰め・収穫準備・出荷準備
 後工程比率 = 後工程時間 ÷ 収穫時間
-目標比率 = 3倍以下（工程改善後の水準）
+目標比率 = 3倍以下
 警戒ライン = 5倍以上
-上限 = 8倍（一人体制の天井・3/21・3/22の実測値）
+上限 = 8倍（一人体制の天井）
 ```
 
 ---
@@ -241,17 +303,10 @@ TaskType → WorkType（MAPS_TO_CAVOC）のマッピング一覧：
 ## Git運用ルール
 
 ```bash
-# 機能追加
-git commit -m "feat: 機能名"
-
-# バグ修正
-git commit -m "fix: 修正内容"
-
-# リファクタリング
-git commit -m "refactor: 内容"
-
-# ドキュメント
-git commit -m "docs: 内容"
+git commit -m "feat: 機能名"    # 機能追加
+git commit -m "fix: 修正内容"   # バグ修正
+git commit -m "refactor: 内容" # リファクタリング
+git commit -m "docs: 内容"     # ドキュメント
 ```
 
 **.envは絶対にコミットしない**（.gitignoreで除外済み）
@@ -260,6 +315,9 @@ git commit -m "docs: 内容"
 
 ## 今後の実装予定（PENDING）
 
+- [ ] **`--today` に圃場別・農薬散布/施肥の経過日数チェックを追加**（次の実装）
+      → 14日以上経過した圃場を警告表示。日報HTMLにも掲載。
+- [ ] `--report-monthly YEAR MONTH`：月報生成 → Notion
 - [ ] 収穫ロット写真記録システム（デジカメJPEG → HarvestRecordにfile_pathで紐付け）
 - [ ] WorkSessionとHarvestRecordのJOINクエリ自動化
 - [ ] 農薬在庫DB・肥料在庫DB設計
@@ -271,13 +329,14 @@ git commit -m "docs: 内容"
 - [x] nanaka_farm_log.html（並列表示・自動保存・Gist保存）
 - [x] nanaka_farm_harvest.html（ロット自動推定・JOIN KEY）
 - [x] nanaka_farm_lots.html
-- [x] pipeline.py（--import-gist・--today・--report-daily・--report-weekly・--report-monthly・--visualize）
-- [x] Neo4j WorkSession 78件・HarvestRecord 2件・CropLot 7件
+- [x] pipeline.py（--import-gist・--today・--report-daily・--report-weekly・--visualize）
+- [x] Neo4j WorkSession・HarvestRecord・CropLot登録
 - [x] CAVOCオントロジーマッピング（TaskType 19件中16件接続）
 - [x] 要求工学（KAOS・Alloy）実施
 - [x] Git init・初回コミット
 - [x] ファイル整理（reports/backup/archive/）
 - [x] .env REPORT_OUTPUT_DIR設定
+- [x] CLAUDE.md作成（Claude Code移行）
 
 ---
 
@@ -288,3 +347,4 @@ git commit -m "docs: 内容"
 - **日本語で会話**する
 - 要求工学（KAOS・Alloy）は複雑な外部システム連携がある場合のみ適用し、
   単純な機能追加には適用しない
+- 入力負担を増やす提案は避ける（現在の入力作業は1日10〜15分）
