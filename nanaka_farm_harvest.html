@@ -72,7 +72,7 @@
   .filter-btn.active { background:var(--text); color:var(--bg); border-color:var(--text); }
 
   /* 統計バー */
-  .stats-bar { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .stats-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:14px; }
   .stat-card { background:var(--bg2); border-radius:var(--radius); padding:10px 12px; border:0.5px solid var(--border); }
   .stat-n { font-size:18px; font-weight:500; color:var(--text); }
   .stat-l { font-size:9px; color:var(--text3); margin-top:1px; }
@@ -239,7 +239,18 @@
     <!-- エクスポート -->
     <div class="exp-area">
       <div class="sec-title">エクスポート</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+        <div>
+          <label class="fl">開始日</label>
+          <input type="date" id="dl-from" style="font-size:11px;padding:4px 6px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);width:100%;">
+        </div>
+        <div>
+          <label class="fl">終了日</label>
+          <input type="date" id="dl-to" style="font-size:11px;padding:4px 6px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);width:100%;">
+        </div>
+      </div>
       <div class="exp-btns">
+        <button class="exp-btn" onclick="dlJsonRange()">⬇ DL（期間）</button>
         <button class="exp-btn" onclick="dlJson()">⬇ DL（全期間）</button>
         <button class="exp-btn gist" onclick="saveToGist()">☁ Gistに保存</button>
       </div>
@@ -254,6 +265,7 @@
       <div class="stat-card"><div class="stat-n" id="s-harvest">0<span style="font-size:11px;color:var(--text3)">kg</span></div><div class="stat-l">総収穫量</div></div>
       <div class="stat-card"><div class="stat-n" id="s-product">0<span style="font-size:11px;color:var(--text3)">kg</span></div><div class="stat-l">総製品量</div></div>
       <div class="stat-card"><div class="stat-n" id="s-yield">—<span style="font-size:11px;color:var(--text3)">%</span></div><div class="stat-l">平均歩留まり</div></div>
+      <div class="stat-card"><div class="stat-n" id="s-recent-yield">—<span style="font-size:11px;color:var(--text3)">%</span></div><div class="stat-l">直近3件歩留まり</div></div>
     </div>
 
     <div class="date-nav" id="date-nav" style="display:none;">
@@ -493,10 +505,23 @@ function renderStats() {
     ? round1(withYield.reduce((a,r) => a + r.product_kg/r.harvest_kg*100, 0) / withYield.length)
     : null;
 
+  // 直近3件の歩留まり（recordsは新しい順にunshiftされている）
+  const recent3 = withYield.slice(0, 3);
+  const recentYield = recent3.length >= 1
+    ? round1(recent3.reduce((a,r) => a + r.product_kg/r.harvest_kg*100, 0) / recent3.length)
+    : null;
+  const trendColor = (recentYield !== null && avgYield !== null)
+    ? (recentYield >= avgYield ? '#1D9E75' : '#D85A30')
+    : '';
+
   document.getElementById('s-count').innerHTML   = records.length;
   document.getElementById('s-harvest').innerHTML = totalH + '<span style="font-size:11px;color:var(--text3)">kg</span>';
   document.getElementById('s-product').innerHTML = totalP + '<span style="font-size:11px;color:var(--text3)">kg</span>';
   document.getElementById('s-yield').innerHTML   = (avgYield !== null ? avgYield : '—') + '<span style="font-size:11px;color:var(--text3)">%</span>';
+
+  const recentEl = document.getElementById('s-recent-yield');
+  recentEl.innerHTML = (recentYield !== null ? recentYield : '—') + '<span style="font-size:11px;color:var(--text3)">%</span>';
+  recentEl.style.color = trendColor || 'var(--text)';
 }
 
 function renderFilters() {
@@ -654,6 +679,19 @@ function dlJson() {
   _download(JSON.stringify(records, null, 2), `nanaka_harvest_${today}.json`);
 }
 
+function dlJsonRange() {
+  const from = document.getElementById('dl-from').value;
+  const to   = document.getElementById('dl-to').value;
+  if (!from || !to) { toast('開始日と終了日を入力してください'); return; }
+  if (from > to)    { toast('終了日は開始日以降にしてください'); return; }
+
+  const filtered = records.filter(r => r.date >= from && r.date <= to);
+  if (filtered.length === 0) { toast('該当する記録がありません'); return; }
+
+  const content = JSON.stringify(filtered, null, 2);
+  _download(content, `nanaka_harvest_${from}_${to}.json`);
+}
+
 async function saveToGist() {
   if (!GIST_TOKEN || !GIST_ID) { toast('⚠ GIST設定が未完了です'); return; }
   const btn = document.querySelector('button[onclick="saveToGist()"]');
@@ -718,6 +756,21 @@ const d  = String(today.getDate()).padStart(2,'0');
 document.getElementById('f-date').value = `${y}-${mo}-${d}`;
 document.getElementById('f-primary-worker').value = 'ひろあき';
 render();
+
+// ─── 自動保存（30分ごと） ─────────────────────────────────────────────────────
+setInterval(() => {
+  if (records.length === 0) return;  // データがない日はスキップ
+  const todayStr = new Date().toISOString().slice(0,10);
+  const content = JSON.stringify(records, null, 2);
+  const blob = new Blob([content], {type:'application/json'});
+  const a = document.createElement('a');
+  a.download = `nanaka_harvest_auto_${todayStr}.json`;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  URL.revokeObjectURL(a.href);
+  updateSaveStatus('💾 自動保存');
+  toast('💾 自動保存しました');
+}, 30 * 60 * 1000);
 </script>
 </body>
 </html>
