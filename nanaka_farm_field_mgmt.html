@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ナナカファーム 圃場管理記録</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f5f4f0;--bg3:#eeedea;
+  --text:#1a1a18;--text2:#5a5a56;--text3:#9a9a96;
+  --border:rgba(0,0,0,.08);--border2:rgba(0,0,0,.16);--radius:8px;
+  --green:#2E7A4F;--green2:#5A9A6A;--brown:#854F0B;--yellow:#C8A020;
+  --blue:#3B6EA8;--red:#e24b4a;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2c;--text:#e8e6e0;--text2:#a0a09a;--text3:#60605c;
+        --border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.16)}
+}
+body{font-family:-apple-system,'Hiragino Sans','Yu Gothic UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+
+/* ── ヘッダー ── */
+header{background:var(--bg);border-bottom:1px solid var(--border2);padding:0 20px;position:sticky;top:0;z-index:100;display:flex;align-items:stretch}
+.header-brand{display:flex;align-items:center;gap:10px;padding:10px 0;border-right:1px solid var(--border);padding-right:16px;margin-right:4px}
+.header-brand h1{font-size:14px;font-weight:600;color:var(--text)}
+.header-brand p{font-size:10px;color:var(--text3)}
+.main-tabs{display:flex;gap:0;align-items:stretch;flex:1}
+.main-tab{font-size:12px;font-weight:500;color:var(--text3);padding:0 16px;cursor:pointer;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px;transition:all .15s;white-space:nowrap}
+.main-tab:hover{color:var(--text2)}
+.main-tab.active{color:var(--green);border-bottom-color:var(--green)}
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 0 0 16px}
+.btn{font-size:11px;padding:5px 12px;border-radius:6px;border:.5px solid var(--border2);background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit;transition:all .15s}
+.btn:hover{background:var(--bg2)}
+.btn-primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn-primary:hover{opacity:.85}
+.today-info{font-size:10px;color:var(--text3);padding:0 12px;border-left:1px solid var(--border)}
+
+/* ── レイアウト ── */
+.view{display:none;padding:20px}
+.view.active{display:block}
+.max-w{max-width:1100px;margin:0 auto}
+
+/* ── ダッシュボード ── */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:20px}
+.dash-card{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border2);padding:14px;cursor:pointer;transition:box-shadow .12s}
+.dash-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.dc-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dc-icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.dc-name{font-size:13px;font-weight:600;color:var(--text)}
+.dc-sub{font-size:10px;color:var(--text3)}
+.dc-prog-wrap{margin-bottom:8px}
+.dc-prog-label{font-size:9px;color:var(--text3);margin-bottom:3px;display:flex;justify-content:space-between}
+.dc-prog-bg{background:var(--bg3);border-radius:20px;height:6px;overflow:hidden}
+.dc-prog-fill{height:100%;border-radius:20px;background:var(--green2);transition:width .3s}
+.dc-phase{font-size:11px;font-weight:500;padding:2px 8px;border-radius:10px;display:inline-block;margin-bottom:6px}
+.dc-next{font-size:10px;color:var(--text3);line-height:1.5}
+.dc-next strong{color:var(--red)}
+.dc-check-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.dc-check{font-size:9px;padding:2px 6px;border-radius:10px;border:.5px solid var(--border2);color:var(--text3);background:var(--bg)}
+.dc-check.done{background:#EAF4EC;color:#1D9E75;border-color:#1D9E75}
+
+/* ── 次の作業アラート ── */
+.alert-section{background:#FEF9E7;border:.5px solid #F5CBA7;border-radius:var(--radius);padding:12px 16px;margin-bottom:16px}
+.alert-title{font-size:11px;font-weight:600;color:#8A5A00;margin-bottom:8px}
+.alert-list{display:flex;flex-direction:column;gap:4px}
+.alert-item{display:flex;align-items:center;gap:10px;font-size:11px}
+.alert-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.alert-urgent{color:var(--red)}
+.alert-warn{color:var(--yellow)}
+
+/* ── 圃場記録ビュー ── */
+.field-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.field-tab{font-size:11px;padding:6px 14px;border-radius:20px;border:.5px solid var(--border2);background:var(--bg);color:var(--text2);cursor:pointer;transition:all .15s;font-family:inherit}
+.field-tab.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+.field-form{display:none}
+.field-form.active{display:block}
+
+/* ── セクション ── */
+.section{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border2);padding:14px;margin-bottom:12px}
+.section-title{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.section-title::after{content:'';flex:1;height:.5px;background:var(--border2)}
+
+/* ── フォームグリッド ── */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.form-grid-4{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.form-field{display:flex;flex-direction:column;gap:3px}
+.form-field.wide{grid-column:1/-1}
+.fl{font-size:9px;color:var(--text3);font-weight:500;letter-spacing:.03em}
+.fi{font-size:12px;padding:5px 8px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-family:inherit;outline:none;width:100%;transition:border-color .15s}
+.fi:focus{border-color:var(--green)}
+.fi.urgent{border-color:var(--red);background:#FFF5F5}
+.fi.warn{border-color:var(--yellow);background:#FEFDF0}
+select.fi option{background:var(--bg);color:var(--text)}
+textarea.fi{resize:vertical;min-height:72px}
+.date-calc{font-size:9px;color:var(--text3);margin-top:2px}
+
+/* ── 日付ペア ── */
+.date-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.date-pair-label{font-size:9px;color:var(--text3);font-weight:500;grid-column:1/-1;margin-bottom:-4px}
+
+/* ── ベッド別 ── */
+.beds-container{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.bed-entry{background:var(--bg);border-radius:6px;border:.5px solid var(--border2);padding:8px}
+.bed-entry-label{font-size:9px;color:var(--text2);font-weight:600;margin-bottom:4px}
+.bed-harvest-status{font-size:8px;margin-top:3px}
+
+/* ── チェックリスト ── */
+.checklist{display:flex;flex-wrap:wrap;gap:8px}
+.check-label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);cursor:pointer;padding:5px 10px;border-radius:6px;border:.5px solid var(--border2);background:var(--bg);transition:all .15s;user-select:none}
+.check-label:hover{background:var(--bg3)}
+.check-label.checked{background:#EAF4EC;border-color:#1D9E75;color:#1D9E75}
+.check-label input{display:none}
+
+/* ── 農薬・施肥ログ ── */
+.log-controls{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.log-filter-tabs{display:flex;gap:4px}
+.log-filter-tab{font-size:10px;padding:3px 10px;border-radius:12px;border:.5px solid var(--border2);background:var(--bg);color:var(--text3);cursor:pointer;transition:all .15s}
+.log-filter-tab.active{background:var(--green);color:#fff;border-color:var(--green)}
+.log-table-wrap{overflow-x:auto}
+.log-table{width:100%;border-collapse:collapse;font-size:11px}
+.log-table th{background:var(--bg3);color:var(--text2);font-weight:500;font-size:10px;padding:6px 10px;text-align:left;border:.5px solid var(--border2);white-space:nowrap}
+.log-table td{padding:6px 10px;border:.5px solid var(--border2);color:var(--text);vertical-align:top}
+.log-table tr:hover td{background:var(--bg2)}
+.log-tag{font-size:9px;padding:1px 6px;border-radius:8px;font-weight:500;white-space:nowrap}
+.log-tag.pesticide{background:#FEF3E6;color:#C8601A}
+.log-tag.fertilizer{background:#EAF4EC;color:#1D9E75}
+.log-tag.liquid{background:#EBF1F7;color:#3B6EA8}
+.log-form-grid{display:grid;grid-template-columns:120px 110px 1fr 100px 80px auto;gap:6px;align-items:end;margin-bottom:10px;flex-wrap:wrap}
+.log-form-grid .fi{font-size:11px}
+.btn-danger{background:#FEF5F5;color:var(--red);border-color:var(--red)}
+.btn-danger:hover{background:var(--red);color:#fff}
+.btn-sm{font-size:10px;padding:4px 8px}
+
+/* ── 保存バー ── */
+.save-bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--border2);padding:10px 20px;display:flex;align-items:center;gap:10px;z-index:50}
+.save-bar .save-info{font-size:10px;color:var(--text3);flex:1}
+.save-toast{font-size:11px;color:var(--green);opacity:0;transition:opacity .3s}
+.save-toast.show{opacity:1}
+
+/* ── エクスポート ── */
+.export-area{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border2);padding:14px}
+.export-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ── 空状態 ── */
+.empty{text-align:center;padding:32px 16px;color:var(--text3);font-size:12px}
+
+/* ── ユーティリティ ── */
+.badge{font-size:9px;padding:1px 6px;border-radius:8px;font-weight:500}
+.badge-green{background:#EAF4EC;color:#1D9E75}
+.badge-orange{background:#FEF3E6;color:#E8904A}
+.badge-red{background:#FEF5F5;color:var(--red)}
+.badge-gray{background:var(--bg3);color:var(--text3)}
+.badge-blue{background:#EBF1F7;color:#3B6EA8}
+.mt8{margin-top:8px}
+.mt12{margin-top:12px}
+.row{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <span style="font-size:20px">🌿</span>
+    <div>
+      <h1>圃場管理記録</h1>
+      <p>ナナカファーム 2026年</p>
+    </div>
+  </div>
+  <div class="main-tabs">
+    <div class="main-tab active" onclick="switchMainTab('dashboard')" data-tab="dashboard">📊 ダッシュボード</div>
+    <div class="main-tab" onclick="switchMainTab('fields')" data-tab="fields">📋 圃場記録</div>
+    <div class="main-tab" onclick="switchMainTab('log')" data-tab="log">🧪 農薬・施肥ログ</div>
+  </div>
+  <div class="header-actions">
+    <div class="today-info" id="today-info"></div>
+    <button class="btn" onclick="exportData()">📤 エクスポート</button>
+    <label class="btn" style="cursor:pointer">📥 インポート<input type="file" accept=".json" style="display:none" onchange="importData(event)"></label>
+  </div>
+</header>
+
+<!-- ── ダッシュボード ── -->
+<div class="view active" id="view-dashboard">
+<div class="max-w">
+
+  <div class="alert-section" id="alert-section" style="display:none">
+    <div class="alert-title">⚠ 近日中の作業予定</div>
+    <div class="alert-list" id="alert-list"></div>
+  </div>
+
+  <div class="dash-grid" id="dash-grid"></div>
+
+</div>
+</div>
+
+<!-- ── 圃場記録 ── -->
+<div class="view" id="view-fields">
+<div class="max-w">
+  <div class="field-tabs" id="field-tabs"></div>
+  <div id="field-forms"></div>
+</div>
+</div>
+
+<!-- ── 農薬・施肥ログ ── -->
+<div class="view" id="view-log">
+<div class="max-w">
+  <div class="section">
+    <div class="section-title">🧪 記録を追加</div>
+    <div class="log-form-grid" id="log-add-form">
+      <div>
+        <div class="fl">作業日</div>
+        <input type="date" class="fi" id="log-date">
+      </div>
+      <div>
+        <div class="fl">圃場</div>
+        <select class="fi" id="log-field">
+          <option value="お手水1">お手水1</option>
+          <option value="お手水4">お手水4</option>
+          <option value="久住上段">久住上段</option>
+          <option value="久住下段">久住下段</option>
+          <option value="全圃場">全圃場</option>
+        </select>
+      </div>
+      <div>
+        <div class="fl">種類・品名</div>
+        <input type="text" class="fi" id="log-name" placeholder="例：JA園芸化成S500、ダイアジノン">
+      </div>
+      <div>
+        <div class="fl">カテゴリ</div>
+        <select class="fi" id="log-category">
+          <option value="pesticide">農薬散布</option>
+          <option value="fertilizer">施肥（固体）</option>
+          <option value="liquid">液肥</option>
+        </select>
+      </div>
+      <div>
+        <div class="fl">使用量</div>
+        <input type="text" class="fi" id="log-amount" placeholder="例：3kg">
+      </div>
+      <div>
+        <button class="btn btn-primary" onclick="addLog()" style="width:100%;margin-top:16px">追加</button>
+      </div>
+    </div>
+    <div class="form-field">
+      <div class="fl">メモ</div>
+      <input type="text" class="fi" id="log-memo" placeholder="希釈倍率、天候など">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">📋 ログ一覧</div>
+    <div class="log-controls">
+      <div class="log-filter-tabs">
+        <div class="log-filter-tab active" onclick="setLogFilter('all')" data-lf="all">すべて</div>
+        <div class="log-filter-tab" onclick="setLogFilter('pesticide')" data-lf="pesticide">農薬</div>
+        <div class="log-filter-tab" onclick="setLogFilter('fertilizer')" data-lf="fertilizer">施肥</div>
+        <div class="log-filter-tab" onclick="setLogFilter('liquid')" data-lf="liquid">液肥</div>
+      </div>
+      <select class="fi" id="log-filter-field" style="font-size:11px;padding:3px 8px;width:auto" onchange="renderLog()">
+        <option value="">全圃場</option>
+        <option>お手水1</option>
+        <option>お手水4</option>
+        <option>久住上段</option>
+        <option>久住下段</option>
+      </select>
+      <span id="log-count" style="font-size:10px;color:var(--text3);margin-left:4px"></span>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead><tr>
+          <th style="width:90px">作業日</th>
+          <th style="width:90px">圃場</th>
+          <th style="width:80px">カテゴリ</th>
+          <th>種類・品名</th>
+          <th style="width:80px">使用量</th>
+          <th>メモ</th>
+          <th style="width:40px"></th>
+        </tr></thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── 保存バー ── -->
+<div class="save-bar" id="save-bar">
+  <div class="save-info">データはブラウザのlocalStorageに自動保存されます</div>
+  <span class="save-toast" id="save-toast">✅ 保存しました</span>
+  <button class="btn btn-primary" onclick="saveAll()">💾 すべて保存</button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+// データ定義
+// ══════════════════════════════════════════════════════════════════════════════
+const TODAY = new Date();
+const TODAY_STR = TODAY.toISOString().slice(0,10);
+const DOW_JP = ['日','月','火','水','木','金','土'];
+
+document.getElementById('today-info').textContent =
+  `${TODAY.getFullYear()}/${TODAY.getMonth()+1}/${TODAY.getDate()}（${DOW_JP[TODAY.getDay()]}）`;
+
+// 圃場マスタ
+const FIELDS = [
+  {id:'otemizu1',  name:'お手水1', icon:'🥬', color:'#5A9A6A', beds:5,  bedLen:12, bedWid:1.8, address:'熊本市'},
+  {id:'otemizu4',  name:'お手水4', icon:'🥬', color:'#3A9A7A', beds:8,  bedLen:15, bedWid:1.8, address:'熊本市'},
+  {id:'kushu_up',  name:'久住上段', icon:'🌿', color:'#1A5A38', beds:9,  bedLen:15, bedWid:1.8, address:'阿蘇郡久住'},
+  {id:'kushu_dn',  name:'久住下段', icon:'🌿', color:'#2E7A4F', beds:12, bedLen:16, bedWid:1.8, address:'阿蘇郡久住'},
+];
+
+const CHECKLIST_ITEMS = ['耕うん①','耕うん②','元肥散布','入水','代かき','水路/ベッド作成'];
+const LOG_LABELS = {pesticide:'農薬散布', fertilizer:'施肥（固体）', liquid:'液肥'};
+
+// ══ ストア ══
+const KEY = id => `nanaka_fmgmt_${id}`;
+const KEY_LOG = 'nanaka_fmgmt_log';
+
+function loadField(id){
+  try{return JSON.parse(localStorage.getItem(KEY(id))||'{}')}catch{return {}}
+}
+function saveField(id, data){
+  localStorage.setItem(KEY(id), JSON.stringify(data));
+}
+function loadLog(){
+  try{return JSON.parse(localStorage.getItem(KEY_LOG)||'[]')}catch{return []}
+}
+function saveLog(arr){
+  localStorage.setItem(KEY_LOG, JSON.stringify(arr));
+}
+
+// ══ ユーティリティ ══
+function addWeeks(dateStr, n){
+  if(!dateStr)return '';
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + n*7);
+  return d.toISOString().slice(0,10);
+}
+function daysUntil(dateStr){
+  if(!dateStr)return null;
+  return Math.round((new Date(dateStr) - TODAY) / 86400000);
+}
+function fmtDate(dateStr){
+  if(!dateStr)return '未設定';
+  const d = new Date(dateStr);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+function urgencyClass(dateStr){
+  const d = daysUntil(dateStr);
+  if(d === null)return '';
+  if(d < 0)return 'urgent';
+  if(d <= 7)return 'urgent';
+  if(d <= 14)return 'warn';
+  return '';
+}
+function urgencyBadge(dateStr){
+  const d = daysUntil(dateStr);
+  if(d === null)return 'badge-gray';
+  if(d < 0)return 'badge-red';
+  if(d <= 7)return 'badge-red';
+  if(d <= 14)return 'badge-orange';
+  return 'badge-green';
+}
+function cyclePhase(data){
+  const today = TODAY_STR;
+  if(data.cleanup_done)return{label:'片付け済', color:'#888', pct:100};
+  if(data.harvest_end && today >= data.harvest_end)return{label:'収穫終了', color:'#854F0B', pct:95};
+  if(data.transplant_done){
+    const t = new Date(data.transplant_done);
+    const days = Math.round((TODAY - t)/86400000);
+    if(days < 0)return{label:'定植前', color:'#9DC4B0', pct:5};
+    if(days < 21)return{label:'葉切1期', color:'#5A9A6A', pct:10+days*2};
+    if(days < 42)return{label:'葉切2期', color:'#2E7A4F', pct:40+days};
+    if(days < 70)return{label:'finisher', color:'#1A5A38', pct:60+days*0.5};
+    return{label:'収穫期', color:'#854F0B', pct:90};
+  }
+  if(data.transplant_plan)return{label:'定植待ち', color:'#7B9EC0', pct:3};
+  return{label:'未計画', color:'#B0AAA0', pct:0};
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// メインタブ切り替え
+// ══════════════════════════════════════════════════════════════════════════════
+let activeMainTab = 'dashboard';
+function switchMainTab(tab){
+  activeMainTab = tab;
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.toggle('active', t.dataset.tab===tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id==='view-'+tab));
+  if(tab==='dashboard')renderDashboard();
+  if(tab==='fields')renderFields();
+  if(tab==='log')renderLog();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ダッシュボード
+// ══════════════════════════════════════════════════════════════════════════════
+function renderDashboard(){
+  const alerts = [];
+  const cards = FIELDS.map(f => {
+    const d = loadField(f.id);
+    const phase = cyclePhase(d);
+    const pct = Math.min(100, Math.max(0, phase.pct));
+
+    // チェックリスト
+    const checkItems = CHECKLIST_ITEMS.map(c =>
+      `<span class="dc-check ${d['check_'+c]?'done':''}">${c}</span>`
+    ).join('');
+
+    // 次の作業
+    const upcoming = [];
+    const dateFields = [
+      {label:'定植予定', key:'transplant_plan'},
+      {label:'葉切り①予定', key:'cut1_plan'},
+      {label:'葉切り②予定', key:'cut2_plan'},
+      {label:'収穫終了予定', key:'harvest_end'},
+      {label:'片付け予定', key:'cleanup_plan'},
+    ];
+    let nextHTML = '';
+    for(const {label,key} of dateFields){
+      if(d[key] && !d[key.replace('_plan','_done')] && !d[key.replace('plan','done')]){
+        const du = daysUntil(d[key]);
+        if(du !== null && du >= 0 && du <= 30){
+          const cls = du <= 7 ? 'alert-urgent' : du <= 14 ? 'alert-warn' : '';
+          nextHTML = `<span class="${cls}">${label}：${fmtDate(d[key])}（${du}日後）</span>`;
+          if(du <= 14) alerts.push({field:f.name, label, date:d[key], days:du, urgent:du<=7});
+          break;
+        }
+      }
+    }
+
+    return `<div class="dash-card" onclick="goToField('${f.id}')">
+      <div class="dc-header">
+        <div class="dc-icon" style="background:${f.color}20;color:${f.color}">${f.icon}</div>
+        <div>
+          <div class="dc-name">${f.name}</div>
+          <div class="dc-sub">${f.beds}床×${f.bedLen}m ／ ${f.address}</div>
+        </div>
+        <div class="badge badge-blue" style="margin-left:auto">${phase.label}</div>
+      </div>
+      <div class="dc-prog-wrap">
+        <div class="dc-prog-label"><span>栽培進捗</span><span>${pct}%</span></div>
+        <div class="dc-prog-bg"><div class="dc-prog-fill" style="width:${pct}%;background:${phase.color}"></div></div>
+      </div>
+      ${nextHTML ? `<div class="dc-next">📅 ${nextHTML}</div>` : '<div class="dc-next" style="color:var(--text3)">直近の予定なし</div>'}
+      <div class="dc-check-row">${checkItems}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('dash-grid').innerHTML = cards;
+
+  // アラート
+  if(alerts.length > 0){
+    document.getElementById('alert-section').style.display = '';
+    document.getElementById('alert-list').innerHTML = alerts.map(a =>
+      `<div class="alert-item">
+        <div class="alert-dot" style="background:${a.urgent?'#e24b4a':'#C8A020'}"></div>
+        <span class="${a.urgent?'alert-urgent':'alert-warn'}">${a.field}：${a.label}</span>
+        <span style="color:var(--text3)">${fmtDate(a.date)}（${a.days}日後）</span>
+      </div>`
+    ).join('');
+  } else {
+    document.getElementById('alert-section').style.display = 'none';
+  }
+}
+
+function goToField(id){
+  switchMainTab('fields');
+  document.querySelectorAll('.field-tab').forEach(t => t.classList.toggle('active', t.dataset.fid===id));
+  document.querySelectorAll('.field-form').forEach(f => f.classList.toggle('active', f.id==='ff-'+id));
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 圃場記録フォーム
+// ══════════════════════════════════════════════════════════════════════════════
+function renderFields(){
+  const tabs = document.getElementById('field-tabs');
+  const forms = document.getElementById('field-forms');
+  if(tabs.innerHTML)return; // already rendered
+
+  tabs.innerHTML = FIELDS.map((f,i) =>
+    `<button class="field-tab ${i===0?'active':''}" data-fid="${f.id}" onclick="switchFieldTab('${f.id}')">${f.icon} ${f.name}</button>`
+  ).join('');
+
+  forms.innerHTML = FIELDS.map((f,i) => buildFieldForm(f, i===0)).join('');
+  FIELDS.forEach(f => bindFieldForm(f));
+}
+
+function switchFieldTab(id){
+  document.querySelectorAll('.field-tab').forEach(t => t.classList.toggle('active', t.dataset.fid===id));
+  document.querySelectorAll('.field-form').forEach(f => f.classList.toggle('active', f.id==='ff-'+id));
+}
+
+function buildFieldForm(f, isActive){
+  const d = loadField(f.id);
+  const harvestKg = Math.round(f.beds * f.bedLen * f.bedWid * 1);
+
+  // ベッド別収穫予定
+  const bedInputs = Array.from({length:f.beds},(_,i) => {
+    const bHarvest = d[`bed_harvest_${i+1}`]||'';
+    const du = daysUntil(bHarvest);
+    const uc = bHarvest ? urgencyClass(bHarvest) : '';
+    return `<div class="bed-entry">
+      <div class="bed-entry-label">ベッド${i+1}</div>
+      <input type="date" class="fi ${uc}" id="${f.id}-bed-${i+1}" value="${bHarvest}" onchange="autoSave('${f.id}')">
+      <div class="bed-harvest-status" style="color:${du!==null&&du<=14?'#e24b4a':'var(--text3)'}">
+        ${bHarvest ? `${fmtDate(bHarvest)}${du!==null?`（${du>=0?du+'日後':Math.abs(du)+'日前'}）`:''}` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // チェックリスト
+  const checks = CHECKLIST_ITEMS.map(c =>
+    `<label class="check-label ${d['check_'+c]?'checked':''}" id="${f.id}-cl-${c}" onclick="toggleCheck('${f.id}','${c}')">
+      <input type="checkbox" ${d['check_'+c]?'checked':''}>${c}
+    </label>`
+  ).join('');
+
+  return `
+  <div class="field-form ${isActive?'active':''}" id="ff-${f.id}">
+
+    <!-- 基本情報 -->
+    <div class="section">
+      <div class="section-title">🌾 基本情報（${f.name} ／ ${f.beds}床×${f.bedLen}m ＝ ${harvestKg}kg見込み）</div>
+      <div class="form-grid">
+        <div class="form-field"><div class="fl">筆No</div><input type="text" class="fi" id="${f.id}-fude" value="${d.fude||''}" placeholder="${f.id}" onchange="autoSave('${f.id}')"></div>
+        <div class="form-field"><div class="fl">住所</div><input type="text" class="fi" id="${f.id}-address" value="${d.address||f.address}" onchange="autoSave('${f.id}')"></div>
+        <div class="form-field"><div class="fl">面積（a）</div><input type="number" class="fi" id="${f.id}-area" step="0.1" value="${d.area||Math.round(f.beds*f.bedLen*f.bedWid/100*10)/10}" onchange="autoSave('${f.id}')"></div>
+        <div class="form-field"><div class="fl">ベッド数</div><input type="number" class="fi" id="${f.id}-beds" value="${d.beds||f.beds}" onchange="autoSave('${f.id}')"></div>
+      </div>
+    </div>
+
+    <!-- 栽培スケジュール -->
+    <div class="section">
+      <div class="section-title">📅 栽培スケジュール</div>
+      <div class="form-grid form-grid-4">
+
+        <div class="form-field">
+          <div class="fl">定植予定日</div>
+          <input type="date" class="fi" id="${f.id}-transplant_plan" value="${d.transplant_plan||''}"
+            onchange="autoCalcFromTransplant('${f.id}');autoSave('${f.id}')">
+          <div class="date-calc" id="${f.id}-transplant_plan-hint"></div>
+        </div>
+        <div class="form-field">
+          <div class="fl">定植実施日</div>
+          <input type="date" class="fi" id="${f.id}-transplant_done" value="${d.transplant_done||''}"
+            onchange="autoCalcFromTransplant('${f.id}');autoSave('${f.id}')">
+        </div>
+
+        <div class="form-field">
+          <div class="fl">葉切り① 予定日 <span class="badge badge-gray">定植+3W</span></div>
+          <input type="date" class="fi ${urgencyClass(d.cut1_plan)}" id="${f.id}-cut1_plan" value="${d.cut1_plan||''}" onchange="autoSave('${f.id}')">
+        </div>
+        <div class="form-field">
+          <div class="fl">葉切り① 実施日</div>
+          <input type="date" class="fi" id="${f.id}-cut1_done" value="${d.cut1_done||''}" onchange="autoSave('${f.id}')">
+        </div>
+
+        <div class="form-field">
+          <div class="fl">葉切り② 予定日 <span class="badge badge-gray">定植+6W</span></div>
+          <input type="date" class="fi ${urgencyClass(d.cut2_plan)}" id="${f.id}-cut2_plan" value="${d.cut2_plan||''}" onchange="autoSave('${f.id}')">
+        </div>
+        <div class="form-field">
+          <div class="fl">葉切り② 実施日</div>
+          <input type="date" class="fi" id="${f.id}-cut2_done" value="${d.cut2_done||''}" onchange="autoSave('${f.id}')">
+        </div>
+
+        <div class="form-field">
+          <div class="fl">収穫終了予定日</div>
+          <input type="date" class="fi ${urgencyClass(d.harvest_end)}" id="${f.id}-harvest_end" value="${d.harvest_end||''}" onchange="autoSave('${f.id}')">
+        </div>
+        <div class="form-field">
+          <div class="fl">片付け予定日</div>
+          <input type="date" class="fi ${urgencyClass(d.cleanup_plan)}" id="${f.id}-cleanup_plan" value="${d.cleanup_plan||''}" onchange="autoSave('${f.id}')">
+        </div>
+
+        <div class="form-field">
+          <div class="fl">片付け実施日</div>
+          <input type="date" class="fi" id="${f.id}-cleanup_done" value="${d.cleanup_done||''}" onchange="autoSave('${f.id}')">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ベッド別収穫予定 -->
+    <div class="section">
+      <div class="section-title">🌱 ベッド別収穫予定日（${f.beds}床×${f.bedLen}m）</div>
+      <div class="beds-container">${bedInputs}</div>
+    </div>
+
+    <!-- 定植準備チェックリスト -->
+    <div class="section">
+      <div class="section-title">✅ 定植準備チェックリスト</div>
+      <div class="checklist">${checks}</div>
+    </div>
+
+    <!-- メモ -->
+    <div class="section">
+      <div class="section-title">📝 メモ・特記事項</div>
+      <textarea class="fi" id="${f.id}-notes" rows="4" placeholder="生育状況、気づいたこと、天候など..."
+        onchange="autoSave('${f.id}')">${d.notes||''}</textarea>
+    </div>
+
+  </div>`;
+}
+
+function bindFieldForm(f){
+  const transplantEl = document.getElementById(`${f.id}-transplant_plan`);
+  if(transplantEl){
+    transplantEl.addEventListener('change', () => autoCalcFromTransplant(f.id));
+  }
+  const transplantDoneEl = document.getElementById(`${f.id}-transplant_done`);
+  if(transplantDoneEl){
+    transplantDoneEl.addEventListener('change', () => autoCalcFromTransplant(f.id));
+  }
+}
+
+function autoCalcFromTransplant(fid){
+  const planEl = document.getElementById(`${fid}-transplant_plan`);
+  const doneEl = document.getElementById(`${fid}-transplant_done`);
+  const base = (doneEl&&doneEl.value) ? doneEl.value : (planEl&&planEl.value) ? planEl.value : null;
+  if(!base)return;
+
+  const c1p = document.getElementById(`${fid}-cut1_plan`);
+  const c2p = document.getElementById(`${fid}-cut2_plan`);
+  const he  = document.getElementById(`${fid}-harvest_end`);
+  const cp  = document.getElementById(`${fid}-cleanup_plan`);
+
+  if(c1p&&!c1p.value) c1p.value = addWeeks(base,3);
+  if(c2p&&!c2p.value) c2p.value = addWeeks(base,6);
+  if(he&&!he.value)   he.value  = addWeeks(base,11);
+  if(cp&&!cp.value)   cp.value  = addWeeks(base,15);
+}
+
+function toggleCheck(fid, item){
+  const d = loadField(fid);
+  d['check_'+item] = !d['check_'+item];
+  saveField(fid, d);
+  const lbl = document.getElementById(`${fid}-cl-${item}`);
+  if(lbl) lbl.classList.toggle('checked', !!d['check_'+item]);
+  showToast();
+}
+
+function autoSave(fid){
+  const d = collectFieldData(fid);
+  saveField(fid, d);
+  showToast();
+}
+
+function collectFieldData(fid){
+  const d = loadField(fid);
+  const ids = ['fude','address','area','beds','transplant_plan','transplant_done',
+               'cut1_plan','cut1_done','cut2_plan','cut2_done',
+               'harvest_end','cleanup_plan','cleanup_done','notes'];
+  ids.forEach(k => {
+    const el = document.getElementById(`${fid}-${k}`);
+    if(el) d[k] = el.value;
+  });
+  const f = FIELDS.find(f=>f.id===fid);
+  if(f){
+    for(let i=1;i<=f.beds;i++){
+      const el = document.getElementById(`${fid}-bed-${i}`);
+      if(el) d[`bed_harvest_${i}`] = el.value;
+    }
+  }
+  return d;
+}
+
+function saveAll(){
+  FIELDS.forEach(f => {
+    const d = collectFieldData(f.id);
+    saveField(f.id, d);
+  });
+  showToast('すべて保存しました');
+  renderDashboard();
+}
+
+function showToast(msg='保存しました'){
+  const t = document.getElementById('save-toast');
+  t.textContent = `✅ ${msg}`;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 農薬・施肥ログ
+// ══════════════════════════════════════════════════════════════════════════════
+let logFilter = 'all';
+
+function setLogFilter(f){
+  logFilter = f;
+  document.querySelectorAll('.log-filter-tab').forEach(t => t.classList.toggle('active', t.dataset.lf===f));
+  renderLog();
+}
+
+function addLog(){
+  const date = document.getElementById('log-date').value;
+  const field = document.getElementById('log-field').value;
+  const name = document.getElementById('log-name').value.trim();
+  const cat = document.getElementById('log-category').value;
+  const amount = document.getElementById('log-amount').value.trim();
+  const memo = document.getElementById('log-memo').value.trim();
+  if(!date||!name){alert('作業日と種類・品名は必須です');return;}
+
+  const logs = loadLog();
+  logs.unshift({id:Date.now(), date, field, name, cat, amount, memo});
+  saveLog(logs);
+  document.getElementById('log-name').value='';
+  document.getElementById('log-amount').value='';
+  document.getElementById('log-memo').value='';
+  renderLog();
+  showToast();
+}
+
+function deleteLog(id){
+  if(!confirm('この記録を削除しますか？'))return;
+  const logs = loadLog().filter(l=>l.id!==id);
+  saveLog(logs);
+  renderLog();
+  showToast('削除しました');
+}
+
+function renderLog(){
+  const filterField = document.getElementById('log-filter-field')?.value||'';
+  let logs = loadLog();
+  if(logFilter!=='all') logs = logs.filter(l=>l.cat===logFilter);
+  if(filterField) logs = logs.filter(l=>l.field===filterField||l.field==='全圃場');
+
+  logs.sort((a,b)=>b.date.localeCompare(a.date));
+
+  document.getElementById('log-count').textContent = `${logs.length}件`;
+  const tagMap = {pesticide:'農薬散布',fertilizer:'施肥',liquid:'液肥'};
+
+  document.getElementById('log-tbody').innerHTML = logs.length ? logs.map(l =>
+    `<tr>
+      <td>${l.date}</td>
+      <td>${l.field}</td>
+      <td><span class="log-tag ${l.cat}">${tagMap[l.cat]||l.cat}</span></td>
+      <td>${l.name}</td>
+      <td>${l.amount||'—'}</td>
+      <td style="color:var(--text3)">${l.memo||'—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteLog(${l.id})">削除</button></td>
+    </tr>`
+  ).join('') : `<tr><td colspan="7" class="empty">記録がありません</td></tr>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// エクスポート / インポート
+// ══════════════════════════════════════════════════════════════════════════════
+function exportData(){
+  const exportObj = {
+    version: 1,
+    exported_at: new Date().toISOString(),
+    fields: {},
+    log: loadLog(),
+  };
+  FIELDS.forEach(f => { exportObj.fields[f.id] = loadField(f.id); });
+  const blob = new Blob([JSON.stringify(exportObj, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `nanaka_field_mgmt_${TODAY_STR}.json`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(event){
+  const file = event.target.files[0];
+  if(!file)return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!confirm(`${file.name} からデータをインポートします。現在のデータは上書きされます。続けますか？`))return;
+      if(data.fields){
+        Object.entries(data.fields).forEach(([id,d]) => saveField(id, d));
+      }
+      if(data.log){
+        saveLog(data.log);
+      }
+      // re-render
+      document.getElementById('field-tabs').innerHTML = '';
+      document.getElementById('field-forms').innerHTML = '';
+      renderDashboard();
+      renderLog();
+      alert('インポートが完了しました。');
+    }catch(err){
+      alert('ファイルの読み込みに失敗しました：'+err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 初期化
+// ══════════════════════════════════════════════════════════════════════════════
+// 今日の日付をlogフォームにセット
+document.getElementById('log-date').value = TODAY_STR;
+
+renderDashboard();
+renderLog();
+</script>
+</body>
+</html>

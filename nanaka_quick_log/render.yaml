@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: nanaka-quick-log
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: GIST_TOKEN
+        sync: false
+      - key: GIST_ID
+        sync: false

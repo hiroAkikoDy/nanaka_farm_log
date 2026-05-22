@@ -3,380 +3,718 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ナナカファーム 栽培ロット管理</title>
+<title>ナナカファーム 栽培計画 2026</title>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eeedea;
-    --text: #1a1a18; --text2: #5a5a56; --text3: #9a9a96;
-    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
-    --radius: 8px;
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#fff;--bg2:#f5f4f0;--bg3:#eeedea;
+    --text:#1a1a18;--text2:#5a5a56;--text3:#9a9a96;
+    --border:rgba(0,0,0,.08);--border2:rgba(0,0,0,.16);--radius:8px;
+    --ph-nursery:#9DC4B0;--ph-grow1:#5A9A6A;--ph-grow2:#2E7A4F;
+    --ph-fin:#1A5A38;--ph-harvest:#854F0B;--ph-seed:#C8A020;
+    --ph-rice:#D4B483;--ph-plan:#B8B4AC;--ph-facility:#7B9EC0;
+    --ph-cleanup:#C8C4BC;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2c;
-      --text: #e8e6e0; --text2: #a0a09a; --text3: #60605c;
-      --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.16);
-    }
+  @media(prefers-color-scheme:dark){
+    :root{--bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2c;--text:#e8e6e0;--text2:#a0a09a;--text3:#60605c;
+          --border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.16)}
   }
-  body { font-family: -apple-system,'Hiragino Sans','Yu Gothic UI',sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  body{font-family:-apple-system,'Hiragino Sans','Yu Gothic UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{padding:10px 20px;border-bottom:.5px solid var(--border2);display:flex;align-items:center;
+         gap:12px;background:var(--bg);position:sticky;top:0;z-index:100}
+  header h1{font-size:14px;font-weight:500;color:var(--text2)}
+  .hbadge{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--bg2);color:var(--text3);border:.5px solid var(--border)}
+  .today-label{margin-left:auto;font-size:11px;color:var(--text3)}
+  .wrap{max-width:1300px;margin:0 auto;padding:16px 20px}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+  .stat-card{background:var(--bg2);border-radius:var(--radius);padding:10px 14px;border:.5px solid var(--border)}
+  .stat-n{font-size:20px;font-weight:500;color:var(--text);line-height:1.1}
+  .stat-u{font-size:11px;color:var(--text3)}
+  .stat-l{font-size:9px;color:var(--text3);margin-top:3px}
+  .cycle-box{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:12px 16px;margin-bottom:14px}
+  .cycle-box-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:8px}
+  .cycle-flow{display:flex;align-items:flex-start;gap:0;flex-wrap:wrap}
+  .ci{background:var(--bg);border-radius:6px;padding:6px 8px;border:.5px solid var(--border2);text-align:center;min-width:70px}
+  .ci-n{font-size:14px;font-weight:600;color:var(--text);display:block}
+  .ci-l{font-size:8px;color:var(--text3);display:block;margin-top:1px}
+  .ci-detail{font-size:8px;color:var(--text3);display:block;margin-top:2px;line-height:1.4;border-top:.5px solid var(--border);padding-top:2px}
+  .ca{font-size:12px;color:var(--text3);padding:0 4px;align-self:center;margin-top:-8px}
+  .cycle-total{font-size:12px;font-weight:500;color:var(--text2);background:var(--bg);padding:6px 12px;border-radius:6px;border:.5px solid var(--border2);align-self:center;margin-top:-8px}
+  .fert-note{background:#FEF9E7;border:.5px solid #F5CBA7;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:10px;color:var(--text2);line-height:1.7}
+  .fert-note strong{color:var(--text)}
+  .nursery-tracker{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:12px 16px;margin-bottom:14px}
+  .nt-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:8px}
+  .nt-body{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .nt-bar-wrap{flex:1;min-width:200px}
+  .nt-bar-bg{background:var(--bg3);border-radius:20px;height:12px;overflow:hidden}
+  .nt-bar-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--ph-grow1),var(--ph-grow2))}
+  .nt-nums{display:flex;gap:16px}
+  .nt-num{font-size:11px;color:var(--text2)}
+  .nt-num span{font-size:16px;font-weight:500;color:var(--text)}
+  .nt-note{font-size:10px;color:var(--text3);margin-top:6px;line-height:1.7}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text2)}
+  .leg-dot{width:12px;height:10px;border-radius:2px;flex-shrink:0}
+  .gantt-wrap{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:14px;margin-bottom:20px;overflow-x:auto}
+  .gantt-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:10px}
+  .gantt{min-width:900px}
+  .gantt-header{display:grid;grid-template-columns:160px 1fr}
+  .month-row{display:flex}
+  .month-cell{font-size:9px;color:var(--text3);text-align:center;border-left:.5px solid var(--border);padding:2px 0;flex:none}
+  .gantt-section-label{font-size:9px;font-weight:600;color:var(--text3);letter-spacing:.06em;padding:6px 0 3px;text-transform:uppercase}
+  .gantt-row{display:grid;grid-template-columns:160px 1fr;align-items:center;min-height:28px;margin-bottom:3px}
+  .glabel{font-size:10px;color:var(--text2);padding-right:10px;text-align:right;line-height:1.3}
+  .glabel-main{font-size:11px;font-weight:500;color:var(--text)}
+  .glabel-sub{font-size:9px;color:var(--text3)}
+  .gbar-wrap{position:relative;height:22px;display:flex;align-items:center}
+  .phase-bar{position:absolute;height:16px;border-radius:2px;display:flex;align-items:center;overflow:hidden;transition:opacity .12s}
+  .phase-bar:hover{opacity:.8;z-index:5}
+  .phase-label{font-size:8px;font-weight:500;color:rgba(255,255,255,.9);padding:0 4px;white-space:nowrap;pointer-events:none}
+  .milestone{position:absolute;width:5px;height:18px;border-radius:1px;z-index:4;cursor:default}
+  .milestone::after{content:attr(title);position:absolute;top:-24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:9px;padding:2px 5px;border-radius:3px;white-space:nowrap;opacity:0;z-index:20;pointer-events:none}
+  .milestone:hover::after{opacity:1}
+  .today-line{position:absolute;top:-4px;bottom:-4px;width:1.5px;background:#e24b4a;opacity:.8;z-index:10;pointer-events:none}
+  .restrict-band{position:absolute;top:0;bottom:0;background:rgba(220,80,30,.15);pointer-events:none}
+  .nursery-tick{position:absolute;width:3px;height:18px;background:var(--ph-facility);opacity:.7;z-index:3;border-radius:1px}
+  .nursery-tick::after{content:attr(title);position:absolute;top:-22px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:9px;padding:2px 5px;border-radius:3px;white-space:nowrap;opacity:0;z-index:20;pointer-events:none}
+  .nursery-tick:hover::after{opacity:1}
+  .schart-wrap{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:14px;margin-bottom:20px;overflow-x:auto}
+  .schart-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:4px}
+  .schart-sub{font-size:10px;color:var(--text3);margin-bottom:12px;line-height:1.6}
+  .schart-table{border-collapse:collapse;min-width:1000px;font-size:11px}
+  .schart-table thead th{background:var(--bg3);color:var(--text2);font-weight:500;font-size:10px;padding:0;border:.5px solid var(--border2)}
+  .th-label{width:130px;padding:6px 8px;text-align:left;min-width:130px}
+  .th-week{width:58px;min-width:58px;text-align:center;padding:4px 2px}
+  .th-week .wk-num{font-size:11px;font-weight:600;display:block}
+  .th-week .wk-phase{font-size:7px;display:block;margin-top:1px;line-height:1.2}
+  .schart-table tbody tr{border-bottom:1px solid var(--border2)}
+  .schart-table tbody tr:hover{background:rgba(0,0,0,.02)}
+  .td-label{padding:6px 8px;vertical-align:top;border-right:1px solid var(--border2)}
+  .tdl-name{font-size:11px;font-weight:500;color:var(--text)}
+  .tdl-sub{font-size:9px;color:var(--text3)}
+  .tdl-date{font-size:9px;color:var(--text2);margin-top:2px}
+  .tdl-beds{font-size:8px;color:var(--text3);margin-top:2px}
+  .td-phase{width:58px;min-width:58px;text-align:center;vertical-align:top;padding:0;border:.5px solid rgba(255,255,255,.3);position:relative}
+  .td-phase.today-col{outline:2px solid #e24b4a;outline-offset:-2px;z-index:2}
+  .phase-cell{padding:4px 2px 2px}
+  .pc-label{font-size:9px;font-weight:600;color:rgba(255,255,255,.95);display:block}
+  .pc-date{font-size:7px;color:rgba(255,255,255,.7);display:block;margin-top:1px}
+  .pc-icons{font-size:8px;display:block;margin-top:2px}
+  .td-empty{background:var(--bg);border:.5px solid var(--border)}
+  .tr-total{background:var(--bg3)}
+  .tr-total td{padding:4px 6px;font-size:10px;color:var(--text2);border:.5px solid var(--border2)}
+  .total-num{font-weight:600;font-size:12px;color:var(--text)}
+  .th-today{background:#FDECEA !important;color:#e24b4a !important}
 
-  header { padding:10px 20px; border-bottom:0.5px solid var(--border2); display:flex; align-items:center; gap:12px; background:var(--bg); position:sticky; top:0; z-index:100; }
-  header h1 { font-size:14px; font-weight:500; color:var(--text2); }
-  .hbadge { font-size:11px; padding:2px 8px; border-radius:20px; background:var(--bg2); color:var(--text3); border:0.5px solid var(--border); }
-  .updated { margin-left:auto; font-size:11px; color:var(--text3); }
+  /* ══ 床別収穫タイムライン ══ */
+  .btl-wrap{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:14px;margin-bottom:20px;overflow-x:auto}
+  .btl-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:3px}
+  .btl-sub{font-size:10px;color:var(--text3);margin-bottom:10px;line-height:1.6}
+  .btl-chart{min-width:820px}
+  .btl-header{display:grid;grid-template-columns:96px 1fr}
+  .btl-months{display:flex}
+  .btl-mcell{font-size:9px;color:var(--text3);text-align:center;border-left:.5px solid var(--border);padding:2px 0;flex:none}
+  .btl-grp-label{font-size:9px;font-weight:600;color:var(--text3);letter-spacing:.06em;padding:5px 0 2px;text-transform:uppercase;grid-column:1/-1}
+  .btl-row{display:grid;grid-template-columns:96px 1fr;align-items:center;min-height:22px;margin-bottom:2px}
+  .btl-lbl{font-size:10px;color:var(--text2);padding-right:8px;text-align:right;line-height:1.2;white-space:nowrap}
+  .btl-lbl strong{font-size:10px;font-weight:500;color:var(--text)}
+  .btl-lbl em{font-size:8px;color:var(--text3);font-style:normal;display:block}
+  .btl-bwrap{position:relative;height:18px;display:flex;align-items:center}
+  .btl-bar{position:absolute;height:12px;border-radius:2px;display:flex;align-items:center;overflow:hidden}
+  .btl-bar.c2{opacity:.5}
+  .btl-bar:hover{opacity:.85;z-index:5}
+  .btl-bar-lbl{font-size:7.5px;font-weight:500;color:rgba(255,255,255,.9);padding:0 4px;white-space:nowrap;pointer-events:none}
+  .btl-harvest{position:absolute;width:11px;height:18px;background:#854F0B;border-radius:2px;z-index:4;cursor:default;display:flex;align-items:center;justify-content:center}
+  .btl-harvest.c2{opacity:.5}
+  .btl-harvest::after{content:attr(title);position:absolute;top:-24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:9px;padding:2px 5px;border-radius:3px;white-space:nowrap;opacity:0;z-index:20;pointer-events:none}
+  .btl-harvest:hover::after{opacity:1}
+  .btl-today-line{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:#e24b4a;opacity:.8;z-index:10;pointer-events:none}
+  .btl-restrict{position:absolute;top:0;bottom:0;background:rgba(220,80,30,.1);pointer-events:none;border-left:.5px dashed rgba(220,80,30,.35)}
+  .btl-sep{height:1px;background:var(--border);margin:3px 0;grid-column:1/-1}
+  .btl-leg{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .btl-leg-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text2)}
+  .btl-leg-dot{width:18px;height:10px;border-radius:2px;flex-shrink:0}
+  .wcal-wrap{margin-top:12px;padding-top:10px;border-top:.5px solid var(--border)}
+  .wcal-title{font-size:10px;font-weight:500;color:var(--text2);margin-bottom:6px}
+  .wcal-row{display:flex;gap:3px;flex-wrap:wrap}
+  .wcal-cell{min-width:64px;padding:3px 5px;border-radius:4px;border:.5px solid var(--border2);font-size:9px;background:var(--bg);text-align:center}
+  .wcal-cell .wc-date{color:var(--text2);font-weight:500;display:block}
+  .wcal-cell .wc-beds{color:var(--text3);display:block;margin-top:1px;font-size:8px}
+  .wcal-cell.wc-multi{background:#EAF4EC;border-color:#1D9E75}
 
-  .wrap { max-width:1100px; margin:0 auto; padding:16px 20px; }
-
-  /* ── 統計バー ── */
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:20px; }
-  .stat-card { background:var(--bg2); border-radius:var(--radius); padding:12px 14px; border:0.5px solid var(--border); }
-  .stat-n { font-size:22px; font-weight:500; color:var(--text); }
-  .stat-l { font-size:10px; color:var(--text3); margin-top:2px; }
-
-  /* ── ガントチャート ── */
-  .gantt-wrap { background:var(--bg2); border-radius:var(--radius); border:0.5px solid var(--border); padding:14px; margin-bottom:20px; overflow-x:auto; }
-  .gantt-title { font-size:11px; font-weight:500; color:var(--text2); margin-bottom:10px; }
-  .gantt { display:grid; gap:5px; min-width:700px; }
-  .gantt-header { display:grid; grid-template-columns:140px 1fr; gap:0; }
-  .month-row { display:flex; }
-  .month-cell { flex:1; font-size:9px; color:var(--text3); text-align:center; border-left:0.5px solid var(--border); padding:2px 0; }
-  .gantt-row { display:grid; grid-template-columns:140px 1fr; align-items:center; gap:0; min-height:26px; }
-  .gantt-label { font-size:10px; color:var(--text2); padding-right:8px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .gantt-bar-wrap { position:relative; height:20px; display:flex; align-items:center; }
-  .gantt-bar { position:absolute; height:16px; border-radius:3px; display:flex; align-items:center; padding:0 5px; font-size:9px; font-weight:500; white-space:nowrap; overflow:hidden; }
-  .today-line { position:absolute; top:0; bottom:0; width:1px; background:#e24b4a; opacity:0.7; z-index:10; }
-
-  /* ── ロットカード ── */
-  .section-title { font-size:11px; font-weight:500; color:var(--text2); margin-bottom:10px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
-  .card { background:var(--bg); border:0.5px solid var(--border2); border-radius:var(--radius); padding:14px; transition:box-shadow 0.1s; }
-  .card:hover { box-shadow:0 2px 12px rgba(0,0,0,0.08); }
-  .card-head { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
-  .crop-icon { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
-  .card-titles { flex:1; min-width:0; }
-  .card-crop { font-size:14px; font-weight:500; color:var(--text); }
-  .card-loc  { font-size:11px; color:var(--text2); margin-top:1px; }
-  .status-badge { font-size:10px; font-weight:500; padding:2px 8px; border-radius:12px; white-space:nowrap; flex-shrink:0; }
-  .card-body { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-bottom:10px; }
-  .field { }
-  .field-l { font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px; }
-  .field-v { font-size:11px; color:var(--text); }
-  .card-notes { font-size:10px; color:var(--text3); padding-top:8px; border-top:0.5px solid var(--border); line-height:1.6; }
-  .card-fude { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
-  .fude-tag { font-size:9px; padding:2px 6px; background:var(--bg2); border-radius:10px; color:var(--text3); border:0.5px solid var(--border); }
-  .relation-row { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:10px; color:var(--text2); }
-  .rel-arrow { color:var(--text3); }
-
-  /* ── フィルター ── */
-  .filters { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-  .filter-btn { font-size:11px; padding:4px 12px; border-radius:20px; border:0.5px solid var(--border2); background:var(--bg); color:var(--text2); cursor:pointer; transition:all 0.1s; }
-  .filter-btn.active { background:var(--text); color:var(--bg); border-color:var(--text); }
-
-  /* ── データ更新 ── */
-  .reload-hint { font-size:10px; color:var(--text3); margin-top:20px; padding-top:12px; border-top:0.5px solid var(--border); }
+  /* ══ 圃場管理記録 ══ */
+  .mgmt-wrap{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:14px;margin-bottom:20px}
+  .mgmt-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:4px}
+  .mgmt-sub{font-size:10px;color:var(--text3);margin-bottom:12px}
+  .mgmt-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .mgmt-tab{font-size:11px;padding:4px 12px;border-radius:20px;border:.5px solid var(--border2);background:var(--bg);color:var(--text2);cursor:pointer;transition:all .1s}
+  .mgmt-tab.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .mgmt-form{display:none}
+  .mgmt-form.active{display:block}
+  .mf-section{background:var(--bg);border-radius:var(--radius);border:.5px solid var(--border2);padding:12px 14px;margin-bottom:10px}
+  .mf-section-title{font-size:10px;font-weight:500;color:var(--text2);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px;border-bottom:.5px solid var(--border);padding-bottom:4px}
+  .mf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+  .mf-field{display:flex;flex-direction:column;gap:3px}
+  .mfl{font-size:9px;color:var(--text3);font-weight:500;letter-spacing:.03em}
+  .mfi{font-size:12px;padding:4px 8px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-family:inherit;outline:none;width:100%}
+  .mfi:focus{border-color:#5A9A6A}
+  .beds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:6px}
+  .bed-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+  .bed-label{font-size:10px;color:var(--text3);white-space:nowrap;min-width:50px}
+  .bed-date{font-size:11px;padding:3px 6px;border:.5px solid var(--border2);border-radius:5px;background:var(--bg);color:var(--text);font-family:inherit;outline:none;flex:1}
+  .bed-date:focus{border-color:#854F0B}
+  .checklist{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .check-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2);cursor:pointer}
+  .check-item input{width:14px;height:14px;accent-color:#5A9A6A;cursor:pointer}
+  .mf-save-btn{width:100%;padding:8px;font-size:12px;font-weight:500;border:none;background:#5A9A6A;color:#fff;border-radius:var(--radius);cursor:pointer;transition:opacity .15s}
+  .mf-save-btn:hover{opacity:.85}
+  .mf-saved{font-size:10px;color:#1D9E75;margin-left:8px;display:none}
+  .mf-notes{font-size:11px;padding:6px 8px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-family:inherit;outline:none;width:100%;resize:vertical;min-height:60px}
+  .mf-notes:focus{border-color:#5A9A6A}
+  .section-title{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:10px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+  .card{background:var(--bg);border:.5px solid var(--border2);border-radius:var(--radius);padding:14px;transition:box-shadow .1s}
+  .card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
+  .card-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+  .crop-icon{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .card-titles{flex:1;min-width:0}
+  .card-crop{font-size:13px;font-weight:500;color:var(--text)}
+  .card-loc{font-size:11px;color:var(--text2);margin-top:1px}
+  .status-badge{font-size:10px;font-weight:500;padding:2px 8px;border-radius:12px;white-space:nowrap;flex-shrink:0}
+  .card-body{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-bottom:10px}
+  .field-l{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+  .field-v{font-size:11px;color:var(--text)}
+  .card-notes{font-size:10px;color:var(--text3);padding-top:8px;border-top:.5px solid var(--border);line-height:1.6}
+  .phase-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  .phase-tag{font-size:9px;padding:2px 7px;border-radius:10px;color:#fff;font-weight:500}
+  .filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .filter-btn{font-size:11px;padding:3px 10px;border-radius:20px;border:.5px solid var(--border2);background:var(--bg);color:var(--text2);cursor:pointer;transition:all .1s}
+  .filter-btn.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .note-box{background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border);padding:12px 16px;margin-top:16px;font-size:10px;color:var(--text3);line-height:1.9}
+  .note-box strong{color:var(--text2)}
 </style>
 </head>
 <body>
-
 <header>
-  <h1>🌱 ナナカファーム 栽培ロット管理</h1>
-  <span class="hbadge">プランB 2026</span>
-  <span class="updated" id="updated-at"></span>
+  <h1>🌱 ナナカファーム 栽培計画 2026</h1>
+  <span class="hbadge">クレソン 2026年シーズン</span>
+  <span class="hbadge" id="phase-badge">更新中</span>
+  <span class="today-label" id="today-label"></span>
 </header>
-
 <div class="wrap">
-  <!-- 統計 -->
   <div class="stats" id="stats"></div>
-
-  <!-- ガントチャート -->
+  <div class="cycle-box">
+    <div class="cycle-box-title">📐 本圃栽培サイクル（1サイクル = 本圃15W）</div>
+    <div class="cycle-flow">
+      <div class="ci" style="border-color:#9DC4B020"><span class="ci-n" style="color:#9DC4B0">5W</span><span class="ci-l">育苗</span><span class="ci-detail">播種2W→発芽→育苗3W→定植</span></div>
+      <div class="ca">→</div>
+      <div class="ci" style="border-color:#5A9A6A30"><span class="ci-n" style="color:#5A9A6A">3W</span><span class="ci-l">葉切1期</span><span class="ci-detail">W3:💊農薬<br>W2,W4:🌿追肥</span></div>
+      <div class="ca">→</div>
+      <div class="ci" style="border-color:#2E7A4F30"><span class="ci-n" style="color:#2E7A4F">3W</span><span class="ci-l">葉切2期</span><span class="ci-detail">✂W4葉切①<br>W6:💊農薬</span></div>
+      <div class="ca">→</div>
+      <div class="ci" style="border-color:#1A5A3830"><span class="ci-n" style="color:#1A5A38">4W</span><span class="ci-l">finisher</span><span class="ci-detail">✂W7葉切②<br>💊W8,W10(2W毎)</span></div>
+      <div class="ca">→</div>
+      <div class="ci" style="border-color:#854F0B30"><span class="ci-n" style="color:#854F0B">1W</span><span class="ci-l">収穫</span><span class="ci-detail">W11収穫<br>1床=3日</span></div>
+      <div class="ca">→</div>
+      <div class="ci" style="border-color:#B8B4AC40"><span class="ci-n" style="color:#888">4W</span><span class="ci-l">片付け</span><span class="ci-detail">W12〜W15<br>次期準備</span></div>
+      <div class="ca">=</div>
+      <div class="cycle-total">本圃 <strong>15W</strong> ＋ 育苗5W = 計20W</div>
+    </div>
+    <div class="fert-note">
+      <strong>🌿 肥料（JA園芸化成S500 — N15%・P10%・K10%・ほう素0.2%）</strong><br>
+      元肥：定植前に10aあたり4袋（20kg×4＝80kg）投入 ／ 追肥：3aあたり3kg化成、2週毎（W2・W4・W6・W8・W10）／ 液肥：農薬散布時に混用 ／
+      <span style="color:#C8A020">各ベッドの収穫タイミング調整は葉切りの追加で対応</span>
+    </div>
+  </div>
+  <div class="nursery-tracker">
+    <div class="nt-title">🏠 はたのはらハウス — 育苗施設（サイクル確認後に正式稼働）</div>
+    <div class="nt-body">
+      <div class="nt-bar-wrap">
+        <div class="nt-bar-bg"><div class="nt-bar-fill" style="width:47%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-top:3px"><span>0箱</span><span>目標 100箱/月</span></div>
+      </div>
+      <div class="nt-nums">
+        <div class="nt-num">現在（久住苗） <span>14</span>箱</div>
+        <div class="nt-num">来週予定 <span>29</span>箱</div>
+      </div>
+    </div>
+    <div class="nt-note">
+      <strong>施設規模：</strong>2.5a×3ハウス ＋ 0.8aハウス ≈ 10a ／ 2.5aハウスで690箱/バッチの育苗能力<br>
+      <strong>生産計画：</strong>月1回100箱生産 → 本圃10aあたり100箱必要 → 各圃場へ順次供給
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
   <div class="gantt-wrap">
-    <div class="gantt-title">2026年 作付けタイムライン</div>
+    <div class="gantt-title">2026年 クレソン栽培タイムライン</div>
     <div class="gantt" id="gantt"></div>
   </div>
+  <div class="schart-wrap">
+    <div class="schart-title">🗓 栽培サイクルチャート（定植バッチ別・週単位）</div>
+    <div class="schart-sub">
+      各行 = 定植バッチ ／ 各列 = 定植からの経過週（W1〜W15）／ 赤枠 = 今週<br>
+      💊 = 農薬散布　🌿 = 追肥（3aあたり3kg）　✂ = 葉切り　🌡 = 夏季水温制限（久住）
+    </div>
+    <div id="schart-container"></div>
+  </div>
 
-  <!-- フィルター -->
+  <!-- ══ 収穫時間分散タイムライン（床別）══ -->
+  <div class="btl-wrap">
+    <div class="btl-title">🌾 収穫時間分散タイムライン（久住 全床 2026年 — CSVデータ反映）</div>
+    <div class="btl-sub">
+      ベッドごとに葉切りを1回ずつ追加して収穫を毎週1床ずつずらす分散設計。<br>
+      濃色＝1サイクル目 ／ 淡色＝2サイクル目 ／ ■茶色＝収穫週（ホバーで日付）／ 橙帯＝夏季水温制限（6〜9月）／ ⚠黄＝寒冷期リスク（12月中旬以降）
+    </div>
+    <div id="btl-container"></div>
+  </div>
+
+  <!-- ══ 圃場管理記録 ══ -->
+  <div class="mgmt-wrap">
+    <div class="mgmt-title">📋 圃場管理記録</div>
+    <div class="mgmt-sub">各圃場の定植・葉切り・収穫予定日と定植準備状況を記録します。データはこのブラウザに保存されます。</div>
+    <div class="mgmt-tabs" id="mgmt-tabs"></div>
+    <div id="mgmt-forms"></div>
+  </div>
+  <div class="gantt-wrap">
+    <div class="gantt-title">2026年 全圃場タイムライン（月別）</div>
+    <div class="gantt" id="gantt2"></div>
+  </div>
   <div class="filters" id="filters"></div>
-
-  <!-- カード一覧 -->
   <div class="section-title" id="cards-title">全ロット</div>
   <div class="cards" id="cards"></div>
-
-  <div class="reload-hint">
-    データはNeo4jから取得後にこのHTMLに埋め込まれています。<br>
-    最新のデータに更新するには <code>nanaka_farm_pipeline.py --export-lots</code> を実行してください。
+  <div class="note-box">
+    <strong>栽培サイクル（確定版）</strong><br>
+    育苗5W（播種2W→発芽→育苗3W）＋ 本圃15W（葉切1期3W＋葉切2期3W＋finisher4W＋収穫1W＋片付け4W）<br>
+    葉切り①：定植3W後（W4）／ 葉切り②：定植6W後（W7）／ 収穫適期：W11（草丈40cm目標）<br>
+    収穫単位：1ベッド（1.8m×ベッド長）を3日 ／ 想定収穫量1kg/㎡<br>
+    <strong>基本ベッド幅：</strong>1.9m（うね180cm ＋ ベッド間通路50cm×2）<br>
+    <strong>久住 夏季制限：</strong>6〜9月 水温30℃近くまで上昇 → 上段40%（4a）・下段30%（6a）＝ 合計10a利用可<br>
+    <strong>肥料：</strong>JA園芸化成S500（N15%・P10%・K10%・ほう素0.20%）元肥80kg/10a（4袋）、追肥3kg/3a/2W毎
   </div>
 </div>
 
 <script>
-// ─── データ（Neo4jから取得・埋め込み済み） ────────────────────────────────
-const LOTS = [
-  {
-    lot_id: 'LOT-2026-KURESON-KM-01',
-    crop: 'クレソン', icon: '🥬', location: '熊本市',
-    area_a: null, status: '栽培中', plan: 'B', season: '2026秋冬春',
-    sowing: '2025-09-20', transplant: '2025-10-30',
-    harvest_start: '2025-12-01', harvest_end: '2026-04-30',
-    rotation: 3,
-    notes: 'クレソン跡地に夏野菜（かぼちゃ等）を後作。3ヶ月ごと植え替え。',
-    fude: [],
-    next: ['かぼちゃ等'], prev: []
-  },
-  {
-    lot_id: 'LOT-2026-KURESON-KJ-01',
-    crop: 'クレソン', icon: '🥬', location: '久住',
-    area_a: 300, status: '育苗中', plan: 'B', season: '2026春夏秋',
-    sowing: '2026-03-15', transplant: '2026-04-15',
-    harvest_start: '2026-05-30', harvest_end: '2026-12-30',
-    rotation: 2,
-    notes: '2〜3ヶ月ごと植え替え（雑草対策）。植替②7/15、植替③10/1。',
-    fude: ['花園_じょうどうじ_07','花園_じょうどうじ_08','花園_じょうどうじ_09'],
-    next: [], prev: []
-  },
-  {
-    lot_id: 'LOT-2026-KONEGI-KM-01',
-    crop: '小ねぎ', icon: '🌿', location: '熊本市 10a畑',
-    area_a: 10, status: '計画中', plan: 'B', season: '2026春夏',
-    sowing: '2026-04-01', transplant: null,
-    harvest_start: '2026-05-15', harvest_end: '2026-07-30',
-    rotation: null,
-    notes: '播種〜収穫約45日。順次播種。後作はねぎ苗。',
-    fude: [],
-    next: ['ねぎ苗'], prev: []
-  },
-  {
-    lot_id: 'LOT-2026-KABOCHA-KM-01',
-    crop: 'かぼちゃ等', icon: '🎃', location: '熊本市 クレソン跡 10a',
-    area_a: 10, status: '計画中', plan: 'B', season: '2026夏秋',
-    sowing: '2026-04-15', transplant: '2026-05-15',
-    harvest_start: '2026-08-01', harvest_end: '2026-10-31',
-    rotation: null,
-    notes: 'ポット育苗→定植→7/15圃場移動。根圏制限栽培。ズッキーニ・とうがらし含む。',
-    fude: [],
-    next: [], prev: ['クレソン']
-  },
-  {
-    lot_id: 'LOT-2026-SUIZENJI-KJ-01',
-    crop: '水前寺菜', icon: '🌾', location: '久住 特殊水田',
-    area_a: 90, status: '計画中', plan: 'B', season: '2026夏',
-    sowing: null, transplant: '2026-05-01',
-    harvest_start: '2026-06-01', harvest_end: '2026-09-30',
-    rotation: null,
-    notes: '高温対策作物。特殊水田環境での栽培。',
-    fude: ['久住_くぼ_17','久住_くぼ_18'],
-    next: [], prev: []
-  },
-  {
-    lot_id: 'LOT-2026-KUUSINSAI-KJ-01',
-    crop: '空芯菜', icon: '🌱', location: '久住 特殊水田',
-    area_a: 90, status: '計画中', plan: 'B', season: '2026夏',
-    sowing: null, transplant: '2026-05-01',
-    harvest_start: '2026-06-01', harvest_end: '2026-09-30',
-    rotation: null,
-    notes: '高温対策作物。特殊水田環境での栽培。',
-    fude: ['久住_くぼ_17','久住_くぼ_18'],
-    next: [], prev: []
-  },
-  {
-    lot_id: 'LOT-2026-NEGINAE-KM-01',
-    crop: 'ねぎ苗', icon: '🌿', location: '熊本市 10a畑（後作）',
-    area_a: 10, status: '計画中', plan: 'B', season: '2026秋',
-    sowing: null, transplant: '2026-07-01',
-    harvest_start: '2026-09-15', harvest_end: '2026-10-30',
-    rotation: null,
-    notes: '小ねぎの後作。',
-    fude: [],
-    next: [], prev: ['小ねぎ']
-  },
+const TODAY=new Date();
+const TODAY_STR=TODAY.toISOString().slice(0,10);
+const DOW_JP=['日','月','火','水','木','金','土'];
+const PH={
+  nursery:{color:'#9DC4B0',label:'育苗'},grow1:{color:'#5A9A6A',label:'葉切1期'},
+  grow2:{color:'#2E7A4F',label:'葉切2期'},fin:{color:'#1A5A38',label:'finisher期'},
+  harvest:{color:'#854F0B',label:'収穫期'},cleanup:{color:'#C8C4BC',label:'片付け'},
+  seed:{color:'#C8A020',label:'種取り'},rice:{color:'#D4B483',label:'稲作期間'},
+  plan:{color:'#B0AAA0',label:'計画中'},facility:{color:'#7B9EC0',label:'育苗施設'},
+};
+const GANTT_START=new Date('2026-01-01');
+const GANTT_END=new Date('2027-06-30');
+const GANTT_DAYS=(GANTT_END-GANTT_START)/86400000;
+function dpct(ds){if(!ds)return null;const d=(new Date(ds)-GANTT_START)/86400000;return Math.max(0,Math.min(100,d/GANTT_DAYS*100))}
+function daysUntil(ds){return ds?Math.round((new Date(ds)-TODAY)/86400000):null}
+function fmtMD(ds){const d=new Date(ds);return `${d.getMonth()+1}/${d.getDate()}`}
+
+const FIELDS=[
+  {id:'otemizu1',name:'お手水1',sub:'熊本市',color:'#5A9A6A',beds:5,bedLength:12,bedWidth:1.8,
+   get area_a(){return this.beds*this.bedLength*this.bedWidth/100},
+   get harvest_kg(){return this.beds*this.bedLength*this.bedWidth*1},fude_no:'おちょうず_01',address:'熊本市'},
+  {id:'otemizu4',name:'お手水4',sub:'熊本市',color:'#3A9A7A',beds:8,bedLength:15,bedWidth:1.8,
+   get area_a(){return this.beds*this.bedLength*this.bedWidth/100},
+   get harvest_kg(){return this.beds*this.bedLength*this.bedWidth*1},fude_no:'おちょうず_04',address:'熊本市'},
+  {id:'kushu_upper',name:'久住 上段',sub:'久住（夏季4a）',color:'#1A5A38',beds:9,bedLength:15,bedWidth:1.8,
+   get area_a(){return this.beds*this.bedLength*this.bedWidth/100},
+   get harvest_kg(){return this.beds*this.bedLength*this.bedWidth*1},fude_no:'久住上段',address:'阿蘇郡久住'},
+  {id:'kushu_lower',name:'久住 下段',sub:'久住（夏季6a）',color:'#2E7A4F',beds:12,bedLength:16,bedWidth:1.8,
+   get area_a(){return this.beds*this.bedLength*this.bedWidth/100},
+   get harvest_kg(){return this.beds*this.bedLength*this.bedWidth*1},fude_no:'久住下段',address:'阿蘇郡久住'},
+];
+const LOTS=[
+  {id:'LOT-2026-KM-OTEMIZU01',label:'お手水1',sub:'熊本市 / 5床×12m',icon:'🥬',color:'#5A9A6A',location:'熊本市',status:'収穫中',area_note:'5床×12m = 108㎡ → 108kg',season:'2025秋冬春',
+   phases:[{type:'grow1',from:'2025-11-01',to:'2025-11-22'},{type:'grow2',from:'2025-11-22',to:'2025-12-13'},{type:'fin',from:'2025-12-13',to:'2026-04-13'},{type:'harvest',from:'2026-04-13',to:'2026-05-10'},{type:'rice',from:'2026-05-15',to:'2026-10-31'}],
+   milestones:[{date:'2026-04-13',label:'収穫開始（来週）'},{date:'2026-05-10',label:'花ピーク→収穫終了'}],notes:'来週4/13から収穫開始見込み。花のピーク（5/10）前に終了。5床×12m。'},
+  {id:'LOT-2026-KM-OTEMIZU04',label:'お手水4（苗2列）',sub:'熊本市 / 8床×15m（計画）',icon:'🌱',color:'#9DC4B0',location:'熊本市',status:'育成中',area_note:'8床×15m = 216㎡ → 216kg（計画）',season:'2026春（試験）',
+   phases:[{type:'nursery',from:'2026-02-01',to:'2026-03-01'},{type:'grow1',from:'2026-03-01',to:'2026-03-22'},{type:'grow2',from:'2026-03-22',to:'2026-04-12'},{type:'fin',from:'2026-04-12',to:'2026-05-01'},{type:'harvest',from:'2026-05-01',to:'2026-05-20'}],
+   milestones:[{date:'2026-05-01',label:'収穫開始（希望）'}],notes:'苗2列育成中。8床×15m予定。'},
+  {id:'LOT-2026-KM-NARIMICHI7-SEED',label:'成道寺谷7（種取り）',sub:'熊本市 ／ 4月初旬から開花',icon:'🌸',color:'#C8A020',location:'熊本市',status:'種取り中',area_note:'1枚',season:'2026種取り',
+   phases:[{type:'seed',from:'2026-04-01',to:'2026-07-01'},{type:'rice',from:'2026-07-01',to:'2026-10-31'}],
+   milestones:[{date:'2026-04-01',label:'水落とし・開花開始'}],notes:'水を落として種取り用。'},
+  {id:'LOT-2026-KJ-UPPER',label:'久住 上段（4a）',sub:'久住 / 9床×15m / 夏季40%利用',icon:'🌿',color:'#1A5A38',location:'久住',status:'定植準備中',area_note:'9床×15m = 243㎡ → 243kg',season:'2026春〜秋',
+   phases:[{type:'nursery',from:'2026-03-15',to:'2026-04-25'},{type:'grow1',from:'2026-04-25',to:'2026-05-16'},{type:'grow2',from:'2026-05-16',to:'2026-06-06'},{type:'fin',from:'2026-06-06',to:'2026-07-17'},{type:'harvest',from:'2026-07-17',to:'2026-07-24'},{type:'cleanup',from:'2026-07-24',to:'2026-08-21'}],
+   milestones:[{date:'2026-04-25',label:'定植予定（4月下旬）'},{date:'2026-06-22',label:'最早収穫（B1案B）'},{date:'2026-07-06',label:'収穫開始（B2〜）'}],
+   restrict:{from:'2026-06-01',to:'2026-09-30'},notes:'9床×15m。B1案B:6/22収穫。B2-B9:4/27定植→毎週1床ずつ収穫（7/6〜8/24）。'},
+  {id:'LOT-2026-KJ-LOWER',label:'久住 下段（6a）',sub:'久住 / 12床×16m / 夏季30%利用',icon:'🌿',color:'#2E7A4F',location:'久住',status:'定植準備中',area_note:'12床×16m = 346㎡ → 346kg',season:'2026春〜秋',
+   phases:[{type:'nursery',from:'2026-03-15',to:'2026-04-25'},{type:'grow1',from:'2026-04-25',to:'2026-05-16'},{type:'grow2',from:'2026-05-16',to:'2026-06-06'},{type:'fin',from:'2026-06-06',to:'2026-07-17'},{type:'harvest',from:'2026-07-17',to:'2026-07-24'},{type:'cleanup',from:'2026-07-24',to:'2026-08-21'}],
+   milestones:[{date:'2026-04-25',label:'定植予定（4月下旬）'},{date:'2026-08-17',label:'収穫開始（B1〜）'}],
+   restrict:{from:'2026-06-01',to:'2026-09-30'},notes:'12床×16m。B1-8: 6/8定植→8/17〜9/28毎週収穫。B9-12: 8/3定植→9/28〜11/2収穫。'},
+  {id:'LOT-2026W-KM-NEXT',label:'熊本 次期作（計画）',sub:'熊本市 ／ 11月定植予定',icon:'📋',color:'#B0AAA0',location:'熊本市',status:'計画中',area_note:'未定（稲刈り後）',season:'2026秋冬〜2027春',
+   phases:[{type:'plan',from:'2026-10-01',to:'2026-11-15'},{type:'nursery',from:'2026-10-01',to:'2026-11-15'},{type:'grow1',from:'2026-11-15',to:'2026-12-06'},{type:'grow2',from:'2026-12-06',to:'2026-12-27'},{type:'fin',from:'2026-12-27',to:'2027-01-28'},{type:'harvest',from:'2027-01-28',to:'2027-02-04'},{type:'cleanup',from:'2027-02-04',to:'2027-03-04'}],
+   milestones:[{date:'2026-11-15',label:'定植（予定）'},{date:'2027-01-28',label:'収穫開始（予定）'}],notes:'成道寺谷1〜6の稲刈り後に定植。'},
+  {id:'LOT-FACILITY-HATANOHARA',label:'はたのはらハウス',sub:'育苗専用施設',icon:'🏠',color:'#7B9EC0',location:'熊本市',status:'稼働準備中',area_note:'10a弱（2.5a×3＋0.8a）',season:'周年育苗（予定）',
+   phases:[{type:'plan',from:'2026-04-12',to:'2026-07-01'},{type:'facility',from:'2026-07-01',to:'2027-05-31'}],
+   milestones:[{date:'2026-07-01',label:'正式稼働（予定）'}],
+   nursery_ticks:['2026-07-01','2026-08-01','2026-09-01','2026-10-01','2026-11-01','2026-12-01','2027-01-01','2027-02-01','2027-03-01','2027-04-01','2027-05-01'],
+   notes:'2.5aハウスで690箱/バッチ育苗能力。月1回100箱生産。熊本・久住サイクル確認後に正式稼働。',is_facility:true},
 ];
 
-// ─── ステータス設定 ───────────────────────────────────────────────────────
-const STATUS_CFG = {
-  '栽培中':  { bg:'#e1f5ee', color:'#0f6e56', border:'#5dcaa5' },
-  '育苗中':  { bg:'#e6f1fb', color:'#185fa5', border:'#85b7eb' },
-  '播種済み':{ bg:'#faeeda', color:'#854f0b', border:'#ef9f27' },
-  '計画中':  { bg:'#f1efe8', color:'#5f5e5a', border:'#b4b2a9' },
-};
-const CROP_COLORS = {
-  'クレソン': '#1D9E75',
-  '小ねぎ':   '#639922',
-  'ねぎ苗':   '#5A8A1A',
-  'かぼちゃ等':'#BA7517',
-  '水前寺菜': '#534AB7',
-  '空芯菜':   '#378ADD',
-};
+document.getElementById('today-label').textContent=`${TODAY.getFullYear()}/${TODAY.getMonth()+1}/${TODAY.getDate()}（${DOW_JP[TODAY.getDay()]}）`;
 
-// ─── ユーティリティ ───────────────────────────────────────────────────────
-const today = new Date();
-const YEAR_START = new Date('2026-01-01');
-const YEAR_END   = new Date('2026-12-31');
-const TOTAL_DAYS = (YEAR_END - YEAR_START) / 86400000 + 1;
-
-function dayOffset(dateStr) {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  return Math.max(0, Math.min(TOTAL_DAYS, (d - YEAR_START) / 86400000));
-}
-function pct(dateStr) {
-  const off = dayOffset(dateStr);
-  return off === null ? null : Math.max(0, Math.min(100, off / TOTAL_DAYS * 100));
-}
-function fmtDate(s) {
-  if (!s) return '—';
-  const d = new Date(s);
-  return `${d.getMonth()+1}/${d.getDate()}`;
-}
-function daysLeft(s) {
-  if (!s) return null;
-  const diff = Math.ceil((new Date(s) - today) / 86400000);
-  return diff;
-}
-
-// ─── 統計 ────────────────────────────────────────────────────────────────
-function renderStats() {
-  const total = LOTS.length;
-  const active = LOTS.filter(l => l.status === '栽培中' || l.status === '育苗中' || l.status === '播種済み').length;
-  const totalArea = LOTS.reduce((a,l) => a + (l.area_a||0), 0);
-  const crops = [...new Set(LOTS.map(l=>l.crop))].length;
-
-  document.getElementById('stats').innerHTML = `
-    <div class="stat-card"><div class="stat-n">${total}</div><div class="stat-l">総ロット数</div></div>
-    <div class="stat-card"><div class="stat-n">${active}</div><div class="stat-l">進行中</div></div>
-    <div class="stat-card"><div class="stat-n">${totalArea}<span style="font-size:14px;color:var(--text3)">a</span></div><div class="stat-l">登録面積合計</div></div>
-    <div class="stat-card"><div class="stat-n">${crops}</div><div class="stat-l">作物種類</div></div>
-  `;
-  document.getElementById('updated-at').textContent = `更新: ${today.getFullYear()}/${today.getMonth()+1}/${today.getDate()}`;
-}
-
-// ─── ガントチャート ───────────────────────────────────────────────────────
-function renderGantt() {
-  const todayPct = Math.max(0, Math.min(100, (today - YEAR_START) / (YEAR_END - YEAR_START) * 100));
-  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
-
-  let html = `
-    <div class="gantt-header">
-      <div></div>
-      <div class="month-row">
-        ${months.map(m=>`<div class="month-cell">${m}</div>`).join('')}
-      </div>
-    </div>`;
-
-  LOTS.forEach(lot => {
-    const c = CROP_COLORS[lot.crop] || '#888780';
-    const p1 = pct(lot.sowing || lot.transplant);
-    const p2 = pct(lot.harvest_start);
-    const p3 = pct(lot.harvest_end);
-
-    let bars = '';
-    // 育苗/準備期間
-    if (lot.sowing && lot.transplant) {
-      const ps = pct(lot.sowing), pe = pct(lot.transplant);
-      if (ps !== null && pe !== null && pe > ps) {
-        bars += `<div class="gantt-bar" style="left:${ps}%;width:${pe-ps}%;background:${c}33;color:${c};border:0.5px solid ${c}88;">育苗</div>`;
-      }
-    }
-    // 栽培・収穫期間
-    if (lot.harvest_start && lot.harvest_end) {
-      const hs = Math.max(0, pct(lot.harvest_start));
-      const he = Math.min(100, pct(lot.harvest_end));
-      if (he > hs) {
-        bars += `<div class="gantt-bar" style="left:${hs}%;width:${he-hs}%;background:${c}99;color:#fff;">${lot.crop}</div>`;
-      }
-    }
-
-    html += `
-      <div class="gantt-row">
-        <div class="gantt-label" title="${lot.lot_id}">${lot.crop}（${lot.location.replace(' 特殊水田','').replace(' 10a畑','').replace(' 10a畑（後作）','')}）</div>
-        <div class="gantt-bar-wrap">
-          <div class="today-line" style="left:${todayPct}%"></div>
-          ${bars}
-        </div>
-      </div>`;
-  });
-
-  document.getElementById('gantt').innerHTML = html;
-}
-
-// ─── フィルター ───────────────────────────────────────────────────────────
-let activeFilter = 'all';
-function renderFilters() {
-  const statuses = ['all', ...new Set(LOTS.map(l=>l.status))];
-  document.getElementById('filters').innerHTML = statuses.map(s =>
-    `<button class="filter-btn ${s===activeFilter?'active':''}" onclick="setFilter('${s}')">${s==='all'?'すべて':s}</button>`
+function renderStats(){
+  const dKushu=daysUntil('2026-06-22');
+  const stats=[
+    {n:LOTS.filter(l=>!l.is_facility).length,u:'',l:'管理ロット数'},
+    {n:LOTS.filter(l=>l.status==='収穫中').length,u:'ロット',l:'現在収穫中'},
+    {n:'10a',u:'',l:'久住 夏季栽培面積'},
+    {n:'15W',u:'',l:'1サイクル（本圃）'},
+    {n:dKushu!==null?dKushu+'日':'—',u:'',l:'久住 最早収穫まで（B1案B）'},
+  ];
+  document.getElementById('stats').innerHTML=stats.map(s=>
+    `<div class="stat-card"><div class="stat-n">${s.n}<span class="stat-u">${s.u}</span></div><div class="stat-l">${s.l}</div></div>`
   ).join('');
 }
-function setFilter(s) {
-  activeFilter = s;
-  renderFilters();
-  renderCards();
+renderStats();
+
+document.getElementById('legend').innerHTML=
+  Object.entries(PH).map(([,v])=>`<div class="leg"><div class="leg-dot" style="background:${v.color}"></div>${v.label}</div>`).join('')+
+  '<div class="leg"><div class="leg-dot" style="background:rgba(220,80,30,.3);border:1px solid rgba(220,80,30,.4)"></div>夏季水温制限帯</div>';
+
+// ══ サイクルチャート ══
+function getWeekPhase(wk){
+  if(wk>=1&&wk<=3) return{label:'葉前',color:'#A8D5BC',title:'葉切1期（W1-W3）'};
+  if(wk===4)       return{label:'✂葉①',color:'#5A9A6A',title:'葉切り①（定植3W後）'};
+  if(wk>=5&&wk<=6) return{label:'葉前',color:'#3A8A58',title:'葉切2期（W5-W6）'};
+  if(wk===7)       return{label:'✂葉②',color:'#2E7A4F',title:'葉切り②（定植6W後）'};
+  if(wk>=8&&wk<=11)return{label:'F',color:'#1A5A38',title:'finisher期'};
+  if(wk===12)      return{label:'収穫',color:'#854F0B',title:'収穫（1W）'};
+  if(wk>=13&&wk<=16)return{label:'片付',color:'#C8C4BC',title:'片付け'};
+  return null;
 }
+function getMgmtIcons(wk){
+  const i=[];
+  if([3,6,8,10].includes(wk))i.push('💊');
+  if([2,4,6,8,10].includes(wk))i.push('🌿');
+  if([4,7].includes(wk))i.push('✂');
+  return i.join('');
+}
+const MAX_W=16;
+const BATCHES=[
+  {name:'お手水1',sub:'5床×12m',transplant:'2026-04-13',color:'#5A9A6A',maxWeek:4,isHarvestOnly:true,bedCount:5,bedLength:12},
+  {name:'お手水4',sub:'8床×15m',transplant:'2026-03-01',color:'#3A9A7A',maxWeek:12,bedCount:8,bedLength:15},
+  {name:'久住 上段B1',sub:'案B / 定植4/20',transplant:'2026-04-20',color:'#1A7040',kushu:true,bedCount:1,bedLength:15},
+  {name:'久住 上段B2-9',sub:'9床×15m / 定植4/27',transplant:'2026-04-27',color:'#1A5A38',kushu:true,bedCount:8,bedLength:15},
+  {name:'久住 下段①',sub:'B1-8×16m / 定植6/8',transplant:'2026-06-08',color:'#2E7A4F',kushu:true,bedCount:8,bedLength:16},
+  {name:'久住 下段②',sub:'B9-12×16m / 定植8/3',transplant:'2026-08-03',color:'#3A8A60',kushu:true,bedCount:4,bedLength:16},
+  {name:'熊本 次期作',sub:'成道寺谷1〜6',transplant:'2026-11-15',color:'#3B7A5A',bedCount:null,bedLength:null},
+];
+function getWeekStart(t,wk){const d=new Date(t);d.setDate(d.getDate()+(wk-1)*7);return d.toISOString().slice(0,10)}
+function getTodayWeek(t){const diff=(TODAY-new Date(t))/86400000;if(diff<0)return null;return Math.floor(diff/7)+1}
+function renderSChart(){
+  let thead=`<tr><th class="th-label">バッチ / ベッド情報</th>`;
+  for(let w=1;w<=MAX_W;w++){
+    const pl=w===4?'✂①':w===7?'✂②':w===12?'収穫':w>=13?'片付':'';
+    thead+=`<th class="th-week" id="thw${w}"><span class="wk-num">W${w}</span><span class="wk-phase">${pl}</span></th>`;
+  }
+  thead+='</tr>';
+  let tbody='';const wc=new Array(MAX_W+1).fill(0);
+  BATCHES.forEach(b=>{
+    const tw=getTodayWeek(b.transplant);
+    tbody+=`<tr><td class="td-label">
+      <div class="tdl-name" style="color:${b.color}">${b.name}</div>
+      <div class="tdl-sub">${b.sub}</div>
+      <div class="tdl-date">定植: ${fmtMD(b.transplant)}</div>
+      ${b.bedCount?`<div class="tdl-beds">収穫量目安: ${Math.round(b.bedCount*(b.bedLength||0)*1.8)}kg</div>`:''}
+    </td>`;
+    for(let w=1;w<=MAX_W;w++){
+      const wd=getWeekStart(b.transplant,w);
+      const cd=new Date(wd);const td=new Date(b.transplant);
+      if(b.isHarvestOnly){
+        if(w<=4){wc[w]++;tbody+=`<td class="td-phase ${tw===w?'today-col':''}" style="background:#854F0B"><div class="phase-cell"><span class="pc-label">収穫</span><span class="pc-date">${fmtMD(wd)}</span></div></td>`;}
+        else tbody+=`<td class="td-empty"></td>`;continue;
+      }
+      if(cd<td){tbody+=`<td class="td-empty"></td>`;continue;}
+      const ph=getWeekPhase(w);
+      if(!ph||w>(b.maxWeek||MAX_W)){tbody+=`<td class="td-empty"></td>`;continue;}
+      const icons=getMgmtIcons(w);const isToday=(tw===w);
+      const kr=b.kushu&&wd>='2026-06-01'&&wd<='2026-09-30';
+      if(w<=12)wc[w]++;
+      tbody+=`<td class="td-phase ${isToday?'today-col':''}" style="background:${ph.color}" title="${ph.title}\n${wd}〜">
+        <div class="phase-cell"><span class="pc-label">${ph.label}</span><span class="pc-date">${fmtMD(wd)}${kr?'🌡':''}</span><span class="pc-icons">${icons}</span></div></td>`;
+    }
+    tbody+='</tr>';
+  });
+  let tfoot=`<tr class="tr-total"><td style="padding:4px 8px;font-size:10px;font-weight:500;border-right:1px solid var(--border2)">稼働バッチ数</td>`;
+  for(let w=1;w<=MAX_W;w++)tfoot+=`<td style="text-align:center;border:.5px solid var(--border2)"><span class="total-num">${wc[w]||'—'}</span></td>`;
+  tfoot+='</tr>';
+  document.getElementById('schart-container').innerHTML=`<table class="schart-table"><thead>${thead}</thead><tbody>${tbody}</tbody><tfoot>${tfoot}</tfoot></table>`;
+  BATCHES.forEach(b=>{const tw=getTodayWeek(b.transplant);if(tw&&tw<=MAX_W){const th=document.getElementById(`thw${tw}`);if(th)th.classList.add('th-today');}});
+}
+renderSChart();
 
-// ─── カード ───────────────────────────────────────────────────────────────
-function renderCards() {
-  const filtered = activeFilter === 'all' ? LOTS : LOTS.filter(l => l.status === activeFilter);
-  document.getElementById('cards-title').textContent = `${activeFilter === 'all' ? '全' : activeFilter} ロット（${filtered.length}件）`;
+// ══════════════════════════════════════════════════════════════════════════════
+// 収穫時間分散タイムライン（床別・CSVデータ反映）
+// ══════════════════════════════════════════════════════════════════════════════
+const BED_DATA=[
+  // 久住上段 9床×15m（ベッド1:定植4/20案B、ベッド2-9:定植4/27）
+  {group:'久住上段',bed:'B1',note:'案B',color:'#1A7040',transplant:'2026-04-20',harvest:'2026-06-22',c2_plant:'2026-08-24',c2_harvest:'2026-10-26'},
+  {group:'久住上段',bed:'B2',note:'標準',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-07-06',c2_plant:'2026-09-07',c2_harvest:'2026-11-16'},
+  {group:'久住上段',bed:'B3',note:'+③1W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-07-13',c2_plant:'2026-09-07',c2_harvest:'2026-11-23'},
+  {group:'久住上段',bed:'B4',note:'+③3W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-07-20',c2_plant:'2026-09-07',c2_harvest:'2026-11-30'},
+  {group:'久住上段',bed:'B5',note:'+③3W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-07-27',c2_plant:'2026-09-07',c2_harvest:'2026-12-07'},
+  {group:'久住上段',bed:'B6',note:'+④1W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-08-03',c2_plant:'2026-09-07',c2_harvest:'2026-12-14'},
+  {group:'久住上段',bed:'B7',note:'+④2W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-08-10',c2_plant:'2026-09-07',c2_harvest:'2026-12-21'},
+  {group:'久住上段',bed:'B8',note:'+④3W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-08-17',c2_plant:'2026-09-07',c2_harvest:'2026-12-28'},
+  {group:'久住上段',bed:'B9',note:'+④4W',color:'#1A5A38',transplant:'2026-04-27',harvest:'2026-08-24',c2_plant:null,c2_harvest:null},
+  // 久住下段 ベッド1-8（定植6/8）
+  {group:'久住下段①',bed:'B1',note:'標準',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-08-17',c2_plant:'2026-10-05',c2_harvest:'2026-12-14'},
+  {group:'久住下段①',bed:'B2',note:'+③1W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-08-24',c2_plant:'2026-10-05',c2_harvest:'2026-12-21'},
+  {group:'久住下段①',bed:'B3',note:'+③3W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-08-31',c2_plant:'2026-10-05',c2_harvest:'2026-12-28'},
+  {group:'久住下段①',bed:'B4',note:'+③3W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-09-07',c2_plant:null,c2_harvest:null},
+  {group:'久住下段①',bed:'B5',note:'+④1W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-09-14',c2_plant:null,c2_harvest:null},
+  {group:'久住下段①',bed:'B6',note:'+④2W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-09-21',c2_plant:null,c2_harvest:null},
+  {group:'久住下段①',bed:'B7',note:'+④3W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-09-28',c2_plant:null,c2_harvest:null},
+  {group:'久住下段①',bed:'B8',note:'+④4W',color:'#2E7A4F',transplant:'2026-06-08',harvest:'2026-09-28',c2_plant:null,c2_harvest:null},
+  // 久住下段 ベッド9-12（後追い定植8/3）
+  {group:'久住下段②',bed:'B9',note:'後追い',color:'#3A8A60',transplant:'2026-08-03',harvest:'2026-09-28',c2_plant:null,c2_harvest:null},
+  {group:'久住下段②',bed:'B10',note:'+③3W',color:'#3A8A60',transplant:'2026-08-03',harvest:'2026-10-19',c2_plant:null,c2_harvest:null},
+  {group:'久住下段②',bed:'B11',note:'+③3W',color:'#3A8A60',transplant:'2026-08-03',harvest:'2026-10-26',c2_plant:null,c2_harvest:null},
+  {group:'久住下段②',bed:'B12',note:'+③4W',color:'#3A8A60',transplant:'2026-08-03',harvest:'2026-11-02',c2_plant:null,c2_harvest:null},
+];
 
-  document.getElementById('cards').innerHTML = filtered.map(lot => {
-    const sc = STATUS_CFG[lot.status] || STATUS_CFG['計画中'];
-    const c  = CROP_COLORS[lot.crop] || '#888780';
-    const dl = daysLeft(lot.harvest_start);
-    const dlText = dl === null ? '—' : dl < 0 ? '収穫中' : `${dl}日後`;
+function renderBedTimeline(){
+  const TL_START=new Date('2026-04-01');
+  const TL_END=new Date('2027-01-15');
+  const TL_DAYS=(TL_END-TL_START)/86400000;
+  const COLD='2026-12-14';
+  function pct(ds){if(!ds)return null;const d=(new Date(ds)-TL_START)/86400000;return Math.max(0,Math.min(100,d/TL_DAYS*100))}
+  function addDays(ds,n){const d=new Date(ds);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+  function fmd(ds){const d=new Date(ds);return `${d.getMonth()+1}/${d.getDate()}`}
 
-    const fudeTags = lot.fude.length
-      ? `<div class="card-fude">${lot.fude.map(f=>`<span class="fude-tag">${f}</span>`).join('')}</div>` : '';
+  // 月ヘッダー
+  const mons=[];let md=new Date('2026-04-01');
+  while(md<=TL_END){mons.push({y:md.getFullYear(),m:md.getMonth()+1,p:pct(md.toISOString().slice(0,10))});md.setMonth(md.getMonth()+1);}
+  const mhdr=mons.map((m,i)=>{
+    const np=i+1<mons.length?mons[i+1].p:100;const w=np-m.p;
+    return `<div class="btl-mcell" style="width:${w}%;${m.m===1?'border-left:1.5px solid var(--border2)':''}">${m.m}月${m.y===2027?"'27":''}</div>`;
+  }).join('');
 
-    const relRow = (lot.next.length || lot.prev.length)
-      ? `<div class="relation-row">
-          ${lot.prev.length ? `<span style="color:var(--text3)">${lot.prev.join('・')}</span><span class="rel-arrow">→</span>` : ''}
-          <span style="font-weight:500">${lot.crop}</span>
-          ${lot.next.length ? `<span class="rel-arrow">→</span><span style="color:var(--text3)">${lot.next.join('・')}</span>` : ''}
-         </div>` : '';
+  const todayP=pct(TODAY_STR);
+  const rx0=pct('2026-06-01'),rx1=pct('2026-09-30');
+  const GROUPS=['久住上段','久住下段①','久住下段②'];
+  const GLABELS={
+    '久住上段':'久住 上段（9床×15m）— B1:案B定植4/20 / B2-9:定植4/27、葉切追加で毎週1床収穫',
+    '久住下段①':'久住 下段 B1-8（×16m）— 定植6/8、葉切追加でずらし',
+    '久住下段②':'久住 下段 B9-12（×16m）— 後追い定植8/3'
+  };
 
+  let h=`<div class="btl-chart">`;
+  h+=`<div class="btl-header"><div></div><div class="btl-months">${mhdr}</div></div>`;
+  h+=`<div class="btl-leg">
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#1A5A38"></div>育成（上段）</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#2E7A4F"></div>育成（下段①）</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#3A8A60"></div>育成（下段②）</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#854F0B;width:11px;height:12px"></div>収穫週</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#C8C4BC"></div>片付け（8W）</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:rgba(220,80,30,.2);border:1px dashed rgba(220,80,30,.5)"></div>夏季水温制限</div>
+    <div class="btl-leg-item"><div class="btl-leg-dot" style="background:#C8A020;opacity:.6"></div>2nd cycle ⚠寒冷リスク</div>
+  </div>`;
+
+  GROUPS.forEach((grp,gi)=>{
+    const beds=BED_DATA.filter(b=>b.group===grp);
+    if(gi>0)h+=`<div class="btl-row"><div class="btl-sep"></div></div>`;
+    h+=`<div class="btl-row"><div class="btl-grp-label">${GLABELS[grp]}</div></div>`;
+    beds.forEach(b=>{
+      const tp=pct(b.transplant),hp=pct(b.harvest);
+      const clup=b.harvest?pct(addDays(b.harvest,56)):null;
+      const tp2=b.c2_plant?pct(b.c2_plant):null;
+      const hp2=b.c2_harvest?pct(b.c2_harvest):null;
+      const isCold=b.c2_harvest&&b.c2_harvest>=COLD;
+      let bars='';
+      if(rx0!==null)bars+=`<div class="btl-restrict" style="left:${rx0}%;width:${rx1-rx0}%"></div>`;
+      if(tp!==null&&hp!==null){
+        const w=Math.max(.3,hp-tp);
+        bars+=`<div class="btl-bar" style="left:${tp}%;width:${w}%;background:${b.color}" title="${b.transplant}→${b.harvest} 育成${b.note?'('+b.note+')':''}">
+          ${w>3.5?`<span class="btl-bar-lbl">${b.bed}${b.note?'('+b.note+')':''}</span>`:''}
+        </div>`;
+        bars+=`<div class="btl-harvest" style="left:calc(${hp}% - 5px)" title="${b.harvest} 収穫 (${fmd(b.harvest)})"><span style="font-size:6px;color:#fff">収</span></div>`;
+        if(clup!==null){const cw=Math.max(.3,clup-hp-0.6);bars+=`<div class="btl-bar" style="left:${hp+0.7}%;width:${cw}%;background:#C8C4BC" title="片付け8W"></div>`;}
+      }
+      if(tp2!==null&&hp2!==null){
+        const w2=Math.max(.3,hp2-tp2);const c2col=isCold?'#C8A020':b.color;
+        bars+=`<div class="btl-bar c2" style="left:${tp2}%;width:${w2}%;background:${c2col}" title="2nd: ${b.c2_plant}→${b.c2_harvest}${isCold?' ⚠寒冷期リスク':''}"></div>`;
+        bars+=`<div class="btl-harvest c2" style="left:calc(${hp2}% - 5px)" title="2nd収穫 ${b.c2_harvest} (${fmd(b.c2_harvest)})${isCold?' ⚠':''}"><span style="font-size:6px;color:#fff">収</span></div>`;
+      }
+      if(todayP!==null)bars+=`<div class="btl-today-line" style="left:${todayP}%"></div>`;
+      const coldMark=isCold?'<span style="color:#C8A020;font-size:8px">⚠</span>':'';
+      h+=`<div class="btl-row">
+        <div class="btl-lbl"><strong>${b.bed}</strong>${coldMark}<em>${b.note||'標準'}</em><em style="color:#854F0B">${fmd(b.harvest)}</em></div>
+        <div class="btl-bwrap">${bars}</div>
+      </div>`;
+    });
+  });
+  h+='</div>';
+
+  // 週次収穫カレンダー
+  const hvMap={};
+  BED_DATA.forEach(b=>{
+    if(b.harvest){
+      if(!hvMap[b.harvest])hvMap[b.harvest]={n:0,gs:new Set()};
+      hvMap[b.harvest].n++;hvMap[b.harvest].gs.add(b.group);
+    }
+  });
+  const calDates=Object.keys(hvMap).sort();
+  let cal='<div class="wcal-row">';
+  calDates.forEach(dt=>{
+    const info=hvMap[dt];
+    const g=[...info.gs].map(g=>g.replace('久住','').replace('下段①','下①').replace('下段②','下②')).join('+');
+    cal+=`<div class="wcal-cell ${info.n>=2?'wc-multi':''}">
+      <span class="wc-date">${new Date(dt).getMonth()+1}/${new Date(dt).getDate()}</span>
+      <span class="wc-beds">${g} / ${info.n}床</span>
+    </div>`;
+  });
+  cal+='</div>';
+
+  h+=`<div class="wcal-wrap">
+    <div class="wcal-title">📅 週次収穫スケジュール（1サイクル目 / 緑背景=2床同時）</div>
+    ${cal}
+  </div>`;
+  document.getElementById('btl-container').innerHTML=h;
+}
+renderBedTimeline();
+
+// ══ 圃場管理記録（localStorage保存）══
+const MGMT_KEY=f=>`nanaka_mgmt_${f}`;
+function loadMgmt(fid){try{return JSON.parse(localStorage.getItem(MGMT_KEY(fid))||'{}')}catch{return {}}}
+function saveMgmt(fid,data){localStorage.setItem(MGMT_KEY(fid),JSON.stringify(data))}
+function renderMgmt(){
+  const tabs=document.getElementById('mgmt-tabs');
+  const forms=document.getElementById('mgmt-forms');
+  let activeId=FIELDS[0].id;
+  tabs.innerHTML=FIELDS.map(f=>`<div class="mgmt-tab ${f.id===activeId?'active':''}" onclick="switchMgmtTab('${f.id}')">${f.name}</div>`).join('');
+  forms.innerHTML=FIELDS.map(f=>{
+    const d=loadMgmt(f.id);
+    const bedInputs=Array.from({length:f.beds},(_,i)=>
+      `<div class="bed-item"><span class="bed-label">ベッド${i+1}</span>
+       <input class="bed-date" type="date" id="${f.id}-bed-${i+1}" value="${d['bed_harvest_'+(i+1)]||''}"></div>`
+    ).join('');
+    const checks=['耕うん①','耕うん②','元肥散布','入水','代かき','水路/ベッド作成'];
+    const checkItems=checks.map(c=>`<label class="check-item"><input type="checkbox" id="${f.id}-check-${c}" ${d['check_'+c]?'checked':''}>${c}</label>`).join('');
     return `
-    <div class="card">
-      <div class="card-head">
-        <div class="crop-icon" style="background:${c}22;">${lot.icon}</div>
-        <div class="card-titles">
-          <div class="card-crop">${lot.crop}</div>
-          <div class="card-loc">${lot.location}${lot.area_a ? ' · '+lot.area_a+'a' : ''}</div>
-        </div>
-        <span class="status-badge" style="background:${sc.bg};color:${sc.color};border:0.5px solid ${sc.border}">${lot.status}</span>
-      </div>
-      <div class="card-body">
-        <div class="field">
-          <div class="field-l">播種</div>
-          <div class="field-v">${fmtDate(lot.sowing)}</div>
-        </div>
-        <div class="field">
-          <div class="field-l">定植</div>
-          <div class="field-v">${fmtDate(lot.transplant)}</div>
-        </div>
-        <div class="field">
-          <div class="field-l">収穫開始</div>
-          <div class="field-v" style="color:${CROP_COLORS[lot.crop]||'var(--text)'}">${fmtDate(lot.harvest_start)} <span style="font-size:10px;color:var(--text3)">${dlText}</span></div>
-        </div>
-        <div class="field">
-          <div class="field-l">収穫終了</div>
-          <div class="field-v">${fmtDate(lot.harvest_end)}</div>
-        </div>
-        ${lot.rotation ? `
-        <div class="field" style="grid-column:1/-1">
-          <div class="field-l">植え替えサイクル</div>
-          <div class="field-v">${lot.rotation}ヶ月ごと</div>
-        </div>` : ''}
-      </div>
-      ${fudeTags}
-      ${relRow}
-      ${lot.notes ? `<div class="card-notes">${lot.notes}</div>` : ''}
+    <div class="mgmt-form ${f.id===activeId?'active':''}" id="mgmt-form-${f.id}">
+      <div class="mf-section"><div class="mf-section-title">基本情報</div><div class="mf-grid">
+        <div class="mf-field"><span class="mfl">筆No</span><input class="mfi" id="${f.id}-fude" value="${d.fude||f.fude_no||''}"></div>
+        <div class="mf-field"><span class="mfl">住所</span><input class="mfi" id="${f.id}-address" value="${d.address||f.address||''}"></div>
+        <div class="mf-field"><span class="mfl">面積（a）</span><input class="mfi" id="${f.id}-area" type="number" step="0.1" value="${d.area||Math.round(f.area_a*10)/10}"></div>
+        <div class="mf-field"><span class="mfl">ベッド数</span><input class="mfi" id="${f.id}-beds" type="number" value="${d.beds||f.beds}"></div>
+      </div></div>
+      <div class="mf-section"><div class="mf-section-title">栽培スケジュール</div><div class="mf-grid">
+        <div class="mf-field"><span class="mfl">定植予定日</span><input class="mfi" type="date" id="${f.id}-transplant-plan" value="${d.transplant_plan||''}"></div>
+        <div class="mf-field"><span class="mfl">定植実施日</span><input class="mfi" type="date" id="${f.id}-transplant-done" value="${d.transplant_done||''}"></div>
+        <div class="mf-field"><span class="mfl">葉切①予定日</span><input class="mfi" type="date" id="${f.id}-cut1-plan" value="${d.cut1_plan||''}"></div>
+        <div class="mf-field"><span class="mfl">葉切①実施日</span><input class="mfi" type="date" id="${f.id}-cut1-done" value="${d.cut1_done||''}"></div>
+        <div class="mf-field"><span class="mfl">葉切②予定日</span><input class="mfi" type="date" id="${f.id}-cut2-plan" value="${d.cut2_plan||''}"></div>
+        <div class="mf-field"><span class="mfl">葉切②実施日</span><input class="mfi" type="date" id="${f.id}-cut2-done" value="${d.cut2_done||''}"></div>
+        <div class="mf-field"><span class="mfl">収穫終了予定日</span><input class="mfi" type="date" id="${f.id}-harvest-end" value="${d.harvest_end||''}"></div>
+        <div class="mf-field"><span class="mfl">片付け実施日</span><input class="mfi" type="date" id="${f.id}-cleanup-done" value="${d.cleanup_done||''}"></div>
+      </div></div>
+      <div class="mf-section"><div class="mf-section-title">ベッド別収穫予定日（${f.beds}床 × ${f.bedLength}m）</div><div class="beds-grid">${bedInputs}</div></div>
+      <div class="mf-section"><div class="mf-section-title">定植準備チェックリスト</div><div class="checklist">${checkItems}</div></div>
+      <div class="mf-section"><div class="mf-section-title">メモ（生育状況・特記事項）</div>
+        <textarea class="mf-notes" id="${f.id}-notes">${d.notes||''}</textarea></div>
+      <button class="mf-save-btn" onclick="saveMgmtForm('${f.id}')">💾 保存</button>
+      <span class="mf-saved" id="${f.id}-saved">✅ 保存しました</span>
+      <div style="font-size:10px;color:var(--text3);margin-top:8px">📐 収穫量目安：${f.beds}床 × ${f.bedLength}m × 1.8m = <strong>${Math.round(f.beds*f.bedLength*1.8)}kg</strong></div>
     </div>`;
   }).join('');
 }
+function switchMgmtTab(fid){
+  document.querySelectorAll('.mgmt-tab').forEach((t,i)=>t.classList.toggle('active',FIELDS[i].id===fid));
+  document.querySelectorAll('.mgmt-form').forEach(f=>f.classList.toggle('active',f.id===`mgmt-form-${fid}`));
+}
+function saveMgmtForm(fid){
+  const f=FIELDS.find(f=>f.id===fid);if(!f)return;const data={};
+  ['fude','address','area','beds'].forEach(k=>{const el=document.getElementById(`${fid}-${k}`);if(el)data[k]=el.value});
+  ['transplant-plan','transplant-done','cut1-plan','cut1-done','cut2-plan','cut2-done','harvest-end','cleanup-done'].forEach(k=>{
+    const el=document.getElementById(`${fid}-${k}`);if(el)data[k.replace('-','_')]=el.value;});
+  for(let i=1;i<=f.beds;i++){const el=document.getElementById(`${fid}-bed-${i}`);if(el)data[`bed_harvest_${i}`]=el.value;}
+  ['耕うん①','耕うん②','元肥散布','入水','代かき','水路/ベッド作成'].forEach(c=>{const el=document.getElementById(`${fid}-check-${c}`);if(el)data[`check_${c}`]=el.checked;});
+  const notes=document.getElementById(`${fid}-notes`);if(notes)data.notes=notes.value;
+  saveMgmt(fid,data);
+  const saved=document.getElementById(`${fid}-saved`);
+  if(saved){saved.style.display='inline';setTimeout(()=>{saved.style.display='none'},2000);}
+}
+function autoCalcDates(fid){
+  const pl=document.getElementById(`${fid}-transplant-plan`);if(!pl||!pl.value)return;
+  const t=new Date(pl.value);
+  function addW(d,w){const r=new Date(d);r.setDate(r.getDate()+w*7);return r.toISOString().slice(0,10)}
+  const c1p=document.getElementById(`${fid}-cut1-plan`);const c2p=document.getElementById(`${fid}-cut2-plan`);const he=document.getElementById(`${fid}-harvest-end`);
+  if(c1p&&!c1p.value)c1p.value=addW(t,3);if(c2p&&!c2p.value)c2p.value=addW(t,6);if(he&&!he.value)he.value=addW(t,12);
+}
+window.addEventListener('DOMContentLoaded',()=>{FIELDS.forEach(f=>{const el=document.getElementById(`${f.id}-transplant-plan`);if(el)el.addEventListener('change',()=>autoCalcDates(f.id));});});
+renderMgmt();
 
-// ─── 初期化 ───────────────────────────────────────────────────────────────
-renderStats();
-renderGantt();
-renderFilters();
-renderCards();
+// ══ ガント ══
+function renderGanttMain(){
+  const months=[];let d=new Date('2026-01-01');
+  while(d<=GANTT_END){months.push({year:d.getFullYear(),month:d.getMonth()+1,pct:dpct(d.toISOString().slice(0,10))});d.setMonth(d.getMonth()+1);}
+  const headerHTML=months.map((m,i)=>{const np=i+1<months.length?months[i+1].pct:100;const w=np-m.pct;const isYS=m.month===1;
+    return `<div class="month-cell" style="width:${w}%;border-left:${isYS?'1.5px solid var(--border2)':'0.5px solid var(--border)'}">
+      ${m.month}月${isYS?`<br><span style="font-size:8px;color:#aaa">${m.year}</span>`:''}
+    </div>`;}).join('');
+  const todayPct=dpct(TODAY_STR);
+  const sections=[
+    {label:'熊本・現シーズン',ids:['LOT-2026-KM-OTEMIZU01','LOT-2026-KM-OTEMIZU04','LOT-2026-KM-NARIMICHI7-SEED']},
+    {label:'久住・2026年新シーズン',ids:['LOT-2026-KJ-UPPER','LOT-2026-KJ-LOWER']},
+    {label:'熊本・次期作 / 育苗施設',ids:['LOT-2026W-KM-NEXT','LOT-FACILITY-HATANOHARA']},
+  ];
+  let rowsHTML='';
+  sections.forEach((sec,si)=>{
+    rowsHTML+=`<div class="gantt-section-label" style="grid-column:1/-1;padding-left:4px">${sec.label}</div>`;
+    sec.ids.forEach(id=>{
+      const lot=LOTS.find(l=>l.id===id);if(!lot)return;
+      let barsHTML='';
+      lot.phases.forEach(ph=>{const x0=dpct(ph.from),x1=dpct(ph.to);if(x0===null||x1===null)return;const w=Math.max(.3,x1-x0);const col=PH[ph.type]?.color||'#ccc';
+        barsHTML+=`<div class="phase-bar" title="${ph.from}〜${ph.to} ${PH[ph.type]?.label||''}" style="left:${x0}%;width:${w}%;background:${col}">${w>4?`<span class="phase-label">${PH[ph.type]?.label||''}</span>`:''}</div>`;});
+      (lot.milestones||[]).forEach(ms=>{const x=dpct(ms.date);if(x===null)return;const isH=ms.label.includes('収穫');
+        barsHTML+=`<div class="milestone" style="left:${x}%;background:${isH?'#854F0B':'#1a1a18'};opacity:.85" title="${ms.date}: ${ms.label}"></div>`;});
+      if(lot.restrict){const rx0=dpct(lot.restrict.from),rx1=dpct(lot.restrict.to);if(rx0!==null&&rx1!==null)barsHTML+=`<div class="restrict-band" style="left:${rx0}%;width:${rx1-rx0}%"></div>`;}
+      (lot.nursery_ticks||[]).forEach(dt=>{const x=dpct(dt);if(x===null)return;barsHTML+=`<div class="nursery-tick" style="left:${x}%" title="${dt}: 100箱生産"></div>`;});
+      barsHTML+=`<div class="today-line" style="left:${todayPct}%"></div>`;
+      rowsHTML+=`<div class="gantt-row"><div class="glabel"><div class="glabel-main">${lot.label}</div><div class="glabel-sub">${lot.sub}</div></div><div class="gbar-wrap">${barsHTML}</div></div>`;
+    });
+    if(si<sections.length-1)rowsHTML+=`<div style="height:1px;background:var(--border);margin:4px 0;grid-column:1/-1"></div>`;
+  });
+  document.getElementById('gantt2').innerHTML=`
+    <div class="gantt-header"><div></div><div class="month-row">${headerHTML}</div></div>
+    ${rowsHTML}
+    <div style="font-size:9px;color:#e24b4a;margin-top:6px;margin-left:160px">▲ 赤線：今日（${TODAY_STR}） ｜ ■ 縦棒：マイルストーン ｜ 青縦棒：月100箱生産</div>`;
+}
+renderGanttMain();
+
+// ══ カード ══
+const SC={'収穫中':{bg:'#EAF4EC',color:'#1D9E75'},'収穫終了間近':{bg:'#FEF3E6',color:'#E8904A'},'育成中':{bg:'#E8F4EF',color:'#3B8A5A'},'定植準備中':{bg:'#E8EFF8',color:'#3B6EA8'},'種取り中':{bg:'#FEF8E1',color:'#C8A020'},'計画中':{bg:'#F0EEEA',color:'#8A8A86'},'稼働準備中':{bg:'#EBF1F7',color:'#7B9EC0'}};
+let activeFilter='all';
+function renderFilters(){const locs=['all',...new Set(LOTS.map(l=>l.location))];document.getElementById('filters').innerHTML=locs.map(f=>`<button class="filter-btn ${f===activeFilter?'active':''}" onclick="setFilter('${f}')">${f==='all'?'すべて':f}</button>`).join('');}
+function setFilter(f){activeFilter=f;renderFilters();renderCards();}
+function renderCards(){
+  const filtered=activeFilter==='all'?LOTS:LOTS.filter(l=>l.location===activeFilter);
+  document.getElementById('cards-title').textContent=activeFilter==='all'?`全ロット（${LOTS.length}件）`:`${activeFilter}（${filtered.length}件）`;
+  document.getElementById('cards').innerHTML=filtered.map(lot=>{
+    const sc=SC[lot.status]||{bg:'#f0f0f0',color:'#888'};
+    const upcoming=(lot.milestones||[]).filter(m=>m.date>=TODAY_STR).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    const daysTo=upcoming?daysUntil(upcoming.date):null;
+    const phTags=[...new Set(lot.phases.map(p=>p.type))].map(t=>`<span class="phase-tag" style="background:${PH[t]?.color||'#ccc'}">${PH[t]?.label||t}</span>`).join('');
+    const facilityExtra=lot.is_facility?`<div style="grid-column:1/-1"><div class="field-l">育苗能力</div><div class="field-v" style="font-size:11px">690箱/バッチ ／ 月100箱生産</div></div><div><div class="field-l">稼働条件</div><div class="field-v" style="font-size:10px;color:var(--text2)">熊本・久住サイクル確認後</div></div>`:'';
+    return `<div class="card">
+      <div class="card-head"><div class="crop-icon" style="background:${lot.color}20;color:${lot.color}">${lot.icon}</div>
+        <div class="card-titles"><div class="card-crop">${lot.label}</div><div class="card-loc">${lot.location} ／ ${lot.season}</div></div>
+        <div class="status-badge" style="background:${sc.bg};color:${sc.color}">${lot.status}</div></div>
+      <div class="card-body">
+        <div><div class="field-l">面積・収穫量目安</div><div class="field-v">${lot.area_note}</div></div>
+        <div><div class="field-l">次のマイルストーン</div>
+          <div class="field-v" style="color:${daysTo!==null&&daysTo<=14?'#E8904A':'var(--text)'}">
+            ${upcoming?`${upcoming.label}（${daysTo>=0?daysTo+'日後':Math.abs(daysTo)+'日前'}）`:'—'}</div></div>${facilityExtra}
+      </div>
+      <div class="phase-tags">${phTags}</div>
+      ${lot.notes?`<div class="card-notes">${lot.notes}</div>`:''}
+    </div>`;
+  }).join('');
+}
+renderFilters();renderCards();
 </script>
 </body>
 </html>
