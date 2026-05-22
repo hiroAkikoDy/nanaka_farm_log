@@ -253,6 +253,7 @@
         <button class="exp-btn" onclick="dlJsonRange()">⬇ DL（期間）</button>
         <button class="exp-btn" onclick="dlJson()">⬇ DL（全期間）</button>
         <button class="exp-btn gist" onclick="saveToGist()">☁ Gistに保存</button>
+        <button class="exp-btn" onclick="resetGistSettings()" style="border-color:#888;color:#888;">⚙ 設定リセット</button>
       </div>
       <textarea id="eout" readonly placeholder="DLまたはGist保存後にJSONを表示..."></textarea>
     </div>
@@ -283,9 +284,29 @@
 <div id="toast"></div>
 
 <script>
-// ─── 設定 ────────────────────────────────────────────────────────────────────
-const GIST_TOKEN = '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';
-const GIST_ID    = '651c10b2d472232490675b1f9e2276b7';
+// ─── 設定（トークンはlocalStorageに保存・ソースコードには記載しない） ────────
+function getGistToken() {
+  let t = localStorage.getItem('NANAKA_GIST_TOKEN');
+  if (!t) {
+    t = prompt('GitHub Gist Token を入力してください\n（初回のみ。以降はブラウザに保存されます）');
+    if (t) localStorage.setItem('NANAKA_GIST_TOKEN', t.trim());
+  }
+  return t || '';
+}
+function getGistId() {
+  let id = localStorage.getItem('NANAKA_GIST_ID');
+  if (!id) {
+    id = prompt('Gist ID を入力してください\n（.envのGIST_IDの値）');
+    if (id) localStorage.setItem('NANAKA_GIST_ID', id.trim());
+  }
+  return id || '';
+}
+function resetGistSettings() {
+  localStorage.removeItem('NANAKA_GIST_TOKEN');
+  localStorage.removeItem('NANAKA_GIST_ID');
+  toast('⚙ Gist設定をリセットしました。次回保存時に再入力が必要です。');
+}
+
 const STORAGE_KEY = 'nanaka_harvest_records';
 const DOW = ['日','月','火','水','木','金','土'];
 
@@ -457,7 +478,6 @@ function editRecord(id) {
   editingId = id;
   document.getElementById('abtn').textContent = '✎ 更新';
   updateDerived();
-  // フォームまでスクロール
   document.querySelector('.form-panel').scrollTo({ top: 0, behavior: 'smooth' });
   toast('編集中 — 変更後「更新」を押してください');
   render();
@@ -505,7 +525,6 @@ function renderStats() {
     ? round1(withYield.reduce((a,r) => a + r.product_kg/r.harvest_kg*100, 0) / withYield.length)
     : null;
 
-  // 直近3件の歩留まり（recordsは新しい順にunshiftされている）
   const recent3 = withYield.slice(0, 3);
   const recentYield = recent3.length >= 1
     ? round1(recent3.reduce((a,r) => a + r.product_kg/r.harvest_kg*100, 0) / recent3.length)
@@ -540,7 +559,7 @@ function setFilter(f) {
 // ─── 日付ナビゲーション ─────────────────────────────────────────────────────────
 function getSortedDates() {
   const dates = [...new Set(records.map(r => r.date))];
-  return dates.sort((a,b) => b.localeCompare(a)); // 新しい順
+  return dates.sort((a,b) => b.localeCompare(a));
 }
 
 function formatDateWithDow(dateStr) {
@@ -595,7 +614,6 @@ function renderList() {
     ? records
     : records.filter(r => r.field === activeFilter);
 
-  // 日付指定モードの場合、さらに絞り込み
   if (activeDate) {
     filtered = filtered.filter(r => r.date === activeDate);
   }
@@ -606,7 +624,6 @@ function renderList() {
     return;
   }
 
-  // 日付指定モードの場合は日付グループヘッダーを表示
   let html = '';
   if (activeDate) {
     html += `<div class="date-group-header">${formatDateWithDow(activeDate)} - ${filtered.length}件</div>`;
@@ -616,9 +633,7 @@ function renderList() {
     const d = calcDerived(r);
     const isEditing = r.id === editingId;
     const yieldClass = d.yield_pct === null ? '' : d.yield_pct >= 70 ? 'good' : d.yield_pct >= 50 ? '' : 'warn';
-    const cardStyle = isEditing
-      ? 'border-color:var(--accent2);background:var(--bg2);'
-      : '';
+    const cardStyle = isEditing ? 'border-color:var(--accent2);background:var(--bg2);' : '';
     return `
     <div class="rec-card" style="${cardStyle}" onclick="editRecord('${r.id}')">
       <div class="rec-head">
@@ -631,22 +646,10 @@ function renderList() {
         }
       </div>
       <div class="rec-nums">
-        <div class="rec-num">
-          <div class="rec-num-v">${r.cases || '—'}</div>
-          <div class="rec-num-l">ケース</div>
-        </div>
-        <div class="rec-num">
-          <div class="rec-num-v">${r.harvest_kg || '—'}</div>
-          <div class="rec-num-l">収穫 kg</div>
-        </div>
-        <div class="rec-num">
-          <div class="rec-num-v">${r.product_kg ?? '—'}</div>
-          <div class="rec-num-l">製品 kg</div>
-        </div>
-        <div class="rec-num">
-          <div class="rec-num-v" style="font-size:10px;">${r.primary_worker || r.workers || '—'}</div>
-          <div class="rec-num-l">主作業者</div>
-        </div>
+        <div class="rec-num"><div class="rec-num-v">${r.cases || '—'}</div><div class="rec-num-l">ケース</div></div>
+        <div class="rec-num"><div class="rec-num-v">${r.harvest_kg || '—'}</div><div class="rec-num-l">収穫 kg</div></div>
+        <div class="rec-num"><div class="rec-num-v">${r.product_kg ?? '—'}</div><div class="rec-num-l">製品 kg</div></div>
+        <div class="rec-num"><div class="rec-num-v" style="font-size:10px;">${r.primary_worker || r.workers || '—'}</div><div class="rec-num-l">主作業者</div></div>
       </div>
       <div class="rec-derived">
         <div class="rd"><span class="rd-l">廃棄 </span><span class="rd-v ${yieldClass}">${d.discard_kg !== null ? d.discard_kg+'kg' : '—'}</span></div>
@@ -684,15 +687,14 @@ function dlJsonRange() {
   const to   = document.getElementById('dl-to').value;
   if (!from || !to) { toast('開始日と終了日を入力してください'); return; }
   if (from > to)    { toast('終了日は開始日以降にしてください'); return; }
-
   const filtered = records.filter(r => r.date >= from && r.date <= to);
   if (filtered.length === 0) { toast('該当する記録がありません'); return; }
-
-  const content = JSON.stringify(filtered, null, 2);
-  _download(content, `nanaka_harvest_${from}_${to}.json`);
+  _download(JSON.stringify(filtered, null, 2), `nanaka_harvest_${from}_${to}.json`);
 }
 
 async function saveToGist() {
+  const GIST_TOKEN = getGistToken();
+  const GIST_ID    = getGistId();
   if (!GIST_TOKEN || !GIST_ID) { toast('⚠ GIST設定が未完了です'); return; }
   const btn = document.querySelector('button[onclick="saveToGist()"]');
   btn.textContent = '☁ 保存中...'; btn.disabled = true;
@@ -736,7 +738,6 @@ function toast(msg) {
 }
 
 // ─── 初期化 ───────────────────────────────────────────────────────────────────
-// 収穫時刻セレクト初期化（30分刻み 5:00〜20:30）
 const tSel = document.getElementById('f-harvest-time');
 for (let m = 5*60; m <= 20*60+30; m += 30) {
   const o = document.createElement('option');
@@ -744,7 +745,6 @@ for (let m = 5*60; m <= 20*60+30; m += 30) {
   tSel.appendChild(o);
 }
 
-// 日付・圃場変更でロット自動推定
 document.getElementById('f-date').addEventListener('change', onDateOrFieldChange);
 document.getElementById('f-field').addEventListener('change', onDateOrFieldChange);
 
@@ -759,7 +759,7 @@ render();
 
 // ─── 自動保存（30分ごと） ─────────────────────────────────────────────────────
 setInterval(() => {
-  if (records.length === 0) return;  // データがない日はスキップ
+  if (records.length === 0) return;
   const todayStr = new Date().toISOString().slice(0,10);
   const content = JSON.stringify(records, null, 2);
   const blob = new Blob([content], {type:'application/json'});
