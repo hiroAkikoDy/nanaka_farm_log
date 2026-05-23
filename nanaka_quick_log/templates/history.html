@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="theme-color" content="#1A5A38">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>記録履歴 - ナナカファーム</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif; }
+        body { background: #f5f4f0; color: #333; min-height: 100vh; }
+
+        /* ヘッダー */
+        .header { display: flex; align-items: center; gap: 12px;
+                  padding: 14px 16px; background: #1A5A38;
+                  position: sticky; top: 0; z-index: 100; }
+        .back-btn { color: #fff; text-decoration: none; font-size: 22px;
+                    padding: 4px 8px; border-radius: 8px; }
+        .header-title { font-size: 17px; font-weight: 600; color: #fff; flex: 1; }
+        .header-sub { font-size: 12px; color: rgba(255,255,255,.7); }
+
+        .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+        /* エラー */
+        .error-box { background: #fff3f3; border: 1px solid #f5c6c6;
+                     border-radius: 12px; padding: 16px; color: #c0392b; font-size: 13px; }
+
+        /* 空の場合 */
+        .empty { text-align: center; padding: 48px 16px; color: #999; font-size: 15px; }
+
+        /* 日付グループ */
+        .date-group { margin-bottom: 16px; }
+        .date-header { font-size: 13px; font-weight: 600; color: #666;
+                       padding: 6px 4px; letter-spacing: .04em; }
+        .date-badge { display: inline-block; background: #1A5A38; color: #fff;
+                      font-size: 11px; padding: 2px 8px; border-radius: 10px;
+                      margin-left: 6px; font-weight: 500; }
+
+        /* エントリカード */
+        .entry-card { background: #fff; border-radius: 12px; padding: 14px 16px;
+                      margin-bottom: 8px; border: 1px solid #e8e6e2; }
+        .entry-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .task-chip { font-size: 13px; font-weight: 600; color: #1A5A38;
+                     background: #eaf4ec; padding: 3px 10px; border-radius: 10px; }
+        .duration-chip { font-size: 12px; color: #666; background: #f5f4f0;
+                         padding: 3px 8px; border-radius: 8px; }
+        .entry-row { display: flex; justify-content: space-between;
+                     font-size: 13px; color: #555; margin-top: 4px; }
+        .entry-field { font-weight: 500; }
+        .entry-time { color: #999; font-size: 12px; }
+        .entry-worker { color: #888; font-size: 12px; }
+        .entry-notes { margin-top: 8px; padding-top: 8px; border-top: 1px solid #f0eee8;
+                       font-size: 12px; color: #888; line-height: 1.5; }
+
+        /* 集計バー */
+        .day-summary { background: #f5f8f5; border-radius: 8px;
+                       padding: 8px 12px; margin-bottom: 8px;
+                       display: flex; gap: 16px; flex-wrap: wrap; }
+        .day-stat { font-size: 12px; color: #555; }
+        .day-stat strong { color: #1A5A38; }
+
+        /* 更新ボタン */
+        .refresh-btn { display: block; width: 100%; padding: 14px;
+                       background: #fff; border: 1px solid #ccc; border-radius: 12px;
+                       font-size: 15px; color: #555; cursor: pointer;
+                       margin-bottom: 16px; text-align: center; }
+        .refresh-btn:active { background: #f5f5f5; }
+
+        /* フッター */
+        .footer { text-align: center; padding: 20px 0 32px;
+                  font-size: 12px; color: #aaa; }
+        .add-link { display: block; background: #1A5A38; color: #fff;
+                    text-decoration: none; border-radius: 12px;
+                    padding: 16px; text-align: center; font-size: 16px;
+                    font-weight: 600; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+<header class="header">
+    <a class="back-btn" href="/">←</a>
+    <div class="header-title">📋 記録履歴</div>
+    <div class="header-sub">直近7日間</div>
+</header>
+
+<div class="container">
+
+    {% if error %}
+    <div class="error-box">⚠ データ取得失敗: {{ error }}</div>
+    {% elif not recent %}
+    <div class="empty">📭 まだ記録がありません</div>
+    {% else %}
+
+    <button class="refresh-btn" onclick="location.reload()">🔄 最新データを読み込む</button>
+
+    {% for group in recent %}
+    {% set total_min = namespace(v=0) %}
+    {% for e in group.entries %}
+        {% if e.duration_label %}{% set total_min.v = total_min.v + 1 %}{% endif %}
+    {% endfor %}
+    <div class="date-group">
+        <div class="date-header">
+            {{ group.date }}
+            <span class="date-badge">{{ group.entries | length }}件</span>
+        </div>
+
+        <!-- タスク別集計 -->
+        {% set task_counts = {} %}
+        {% for e in group.entries %}
+            {# just show the entries #}
+        {% endfor %}
+
+        {% for entry in group.entries %}
+        <div class="entry-card">
+            <div class="entry-head">
+                <span class="task-chip">{{ entry.task }}</span>
+                {% if entry.duration_label %}
+                <span class="duration-chip">{{ entry.duration_label }}</span>
+                {% endif %}
+            </div>
+            <div class="entry-row">
+                <span class="entry-field">{{ entry.field }}</span>
+                <span class="entry-time">{{ entry.start }} 〜 {{ entry.end }}</span>
+            </div>
+            <div class="entry-row">
+                <span class="entry-worker">👤 {{ entry.worker }}</span>
+                {% if entry.crop and entry.crop != '共通' %}
+                <span style="font-size:11px;color:#bbb;">{{ entry.crop }}</span>
+                {% endif %}
+            </div>
+            {% if entry.notes %}
+            <div class="entry-notes">📝 {{ entry.notes }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+
+    {% endif %}
+
+    <a class="add-link" href="/">＋ 新しい作業を記録する</a>
+    <div class="footer">{{ today.strftime("%Y-%m-%d %H:%M") }} JST 時点</div>
+</div>
+</body>
+</html>

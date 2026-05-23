@@ -8,609 +8,344 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>作業記録 - ナナカファーム</title>
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
-        }
-
-        body {
-            background: #ffffff;
-            color: #333;
-            min-height: 100vh;
-            padding-bottom: 80px;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif; }
+        body { background: #fff; color: #333; min-height: 100vh; padding-bottom: 90px; }
 
         /* ヘッダー */
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 16px 20px;
-            background: #ffffff;
-            border-bottom: 1px solid #e0e0e0;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
+        .header { display: flex; justify-content: space-between; align-items: center;
+                  padding: 14px 20px; background: #fff; border-bottom: 1px solid #e0e0e0;
+                  position: sticky; top: 0; z-index: 100; }
+        .header-title { font-size: 18px; font-weight: 600; color: #1A5A38; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .header-date { font-size: 13px; color: #666; }
+        .history-link { font-size: 12px; color: #1A5A38; text-decoration: none;
+                        border: 1px solid #1A5A38; padding: 4px 10px; border-radius: 12px; }
 
-        .header-title {
-            font-size: 18px;
-            font-weight: 600;
-            color: #1A5A38;
-        }
+        .container { max-width: 480px; margin: 0 auto; padding: 18px 16px; }
+        .section { margin-bottom: 22px; }
+        .section-label { font-size: 13px; font-weight: 600; color: #888;
+                         text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
 
-        .header-date {
-            font-size: 14px;
-            color: #666;
-        }
+        /* タスクグリッド（2列） */
+        .task-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-sel { padding: 18px 12px; border: 2px solid #ddd; border-radius: 12px;
+                   background: #fff; color: #333; font-size: 16px; font-weight: 500;
+                   cursor: pointer; min-height: 72px; display: flex;
+                   align-items: center; justify-content: center; text-align: center;
+                   transition: all .15s; -webkit-tap-highlight-color: transparent; }
+        .btn-sel.selected { background: #1A5A38; color: #fff; border-color: #1A5A38; }
+        .btn-sel:active { transform: scale(.97); }
 
-        /* コンテナ */
-        .container {
-            max-width: 480px;
-            margin: 0 auto;
-            padding: 20px;
-        }
+        /* 時間ボタン（折り返し横並び） */
+        .duration-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .dur-btn { padding: 13px 16px; border: 2px solid #ddd; border-radius: 12px;
+                   background: #fff; color: #333; font-size: 15px; font-weight: 500;
+                   cursor: pointer; min-height: 52px; flex: 1; min-width: 88px;
+                   display: flex; align-items: center; justify-content: center;
+                   transition: all .15s; -webkit-tap-highlight-color: transparent; }
+        .dur-btn.selected { background: #1A5A38; color: #fff; border-color: #1A5A38; }
+        .dur-btn:active { transform: scale(.97); }
+        .manual-input { width: 100%; padding: 13px 16px; border: 2px solid #1A5A38;
+                        border-radius: 12px; font-size: 16px; margin-top: 8px; display: none; }
+        .manual-input.show { display: block; }
 
-        /* セクション */
-        .section {
-            margin-bottom: 24px;
-        }
+        /* 圃場ボタン（1列） */
+        .field-list { display: flex; flex-direction: column; gap: 8px; }
+        .field-btn { padding: 15px 18px; border: 2px solid #ddd; border-radius: 12px;
+                     background: #fff; color: #333; font-size: 15px; font-weight: 500;
+                     cursor: pointer; min-height: 58px; display: flex;
+                     align-items: center; justify-content: center; text-align: center;
+                     transition: all .15s; -webkit-tap-highlight-color: transparent; }
+        .field-btn.selected { background: #1A5A38; color: #fff; border-color: #1A5A38; }
+        .field-btn:active { transform: scale(.98); }
 
-        .section-label {
-            font-size: 14px;
-            font-weight: 600;
-            color: #666;
-            margin-bottom: 12px;
-        }
+        /* 作業者ボタン（横並び3択） */
+        .worker-grid { display: flex; gap: 8px; }
+        .worker-btn { flex: 1; padding: 13px 8px; border: 2px solid #ddd; border-radius: 12px;
+                      background: #fff; color: #333; font-size: 14px; font-weight: 500;
+                      cursor: pointer; min-height: 52px; display: flex;
+                      align-items: center; justify-content: center; text-align: center;
+                      transition: all .15s; -webkit-tap-highlight-color: transparent; }
+        .worker-btn.selected { background: #1A5A38; color: #fff; border-color: #1A5A38; }
+        .worker-btn:active { transform: scale(.97); }
 
-        /* タスク選択 - 2列グリッド */
-        .task-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        .task-btn {
-            padding: 20px 16px;
-            border: 2px solid #ccc;
-            border-radius: 12px;
-            background: #ffffff;
-            color: #333;
-            font-size: 16px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            min-height: 80px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
-
-        .task-btn.selected {
-            background: #1A5A38;
-            color: #ffffff;
-            border-color: #1A5A38;
-        }
-
-        .task-btn:active {
-            transform: scale(0.98);
-        }
-
-        /* 時間選択 - 横並び・折り返し可 */
-        .duration-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .duration-btn {
-            padding: 14px 20px;
-            border: 2px solid #ccc;
-            border-radius: 12px;
-            background: #ffffff;
-            color: #333;
-            font-size: 15px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            min-height: 56px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex: 1;
-            min-width: 100px;
-        }
-
-        .duration-btn.selected {
-            background: #1A5A38;
-            color: #ffffff;
-            border-color: #1A5A38;
-        }
-
-        .duration-btn:active {
-            transform: scale(0.98);
-        }
-
-        /* 手入力フィールド */
-        .manual-input {
-            width: 100%;
-            padding: 14px 16px;
-            border: 2px solid #ccc;
-            border-radius: 12px;
-            font-size: 16px;
-            margin-top: 10px;
-            display: none;
-        }
-
-        .manual-input.selected {
-            display: block;
-            border-color: #1A5A38;
-        }
-
-        /* 圃場選択 - 1列 */
-        .field-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .field-btn {
-            padding: 16px 20px;
-            border: 2px solid #ccc;
-            border-radius: 12px;
-            background: #ffffff;
-            color: #333;
-            font-size: 15px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            min-height: 64px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
-
-        .field-btn.selected {
-            background: #1A5A38;
-            color: #ffffff;
-            border-color: #1A5A38;
-        }
-
-        .field-btn:active {
-            transform: scale(0.98);
-        }
-
-        /* 作業者トグル */
-        .worker-toggle {
-            display: inline-block;
-            padding: 10px 20px;
-            border: 2px solid #1A5A38;
-            border-radius: 20px;
-            background: #ffffff;
-            color: #1A5A38;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            min-width: 120px;
-            text-align: center;
-            margin: 8px 0;
-        }
-
-        .worker-toggle:active {
-            transform: scale(0.98);
-        }
-
-        /* 日付選択 */
-        .date-input {
-            width: 100%;
-            padding: 14px 16px;
-            border: 2px solid #e0e0e0;
-            border-radius: 12px;
-            font-size: 16px;
-            margin-top: 8px;
-        }
-
-        /* メモ欄 */
-        .memo-input {
-            width: 100%;
-            padding: 14px 16px;
-            border: 2px solid #e0e0e0;
-            border-radius: 12px;
-            font-size: 15px;
-            margin-top: 8px;
-            resize: vertical;
-            min-height: 80px;
-        }
-
-        .memo-input:focus {
-            outline: none;
-            border-color: #1A5A38;
-        }
+        /* 日付・メモ */
+        .date-input { width: 100%; padding: 13px 14px; border: 2px solid #e0e0e0;
+                      border-radius: 12px; font-size: 16px; }
+        .memo-input { width: 100%; padding: 13px 14px; border: 2px solid #e0e0e0;
+                      border-radius: 12px; font-size: 15px; resize: vertical; min-height: 72px; }
+        .memo-input:focus, .date-input:focus { outline: none; border-color: #1A5A38; }
 
         /* 確認サマリー */
-        .summary {
-            background: #f5f5f5;
-            border-radius: 12px;
-            padding: 16px 20px;
-            margin: 20px 0;
-            font-size: 15px;
-            line-height: 1.6;
-            display: none;
-        }
-
-        .summary.visible {
-            display: block;
-        }
-
-        .summary-text {
-            color: #333;
-        }
+        .summary { background: #f5f8f5; border-radius: 12px; border: 1px solid #c8ddc8;
+                   padding: 14px 16px; margin: 16px 0; font-size: 15px;
+                   color: #1A5A38; display: none; font-weight: 500; }
+        .summary.visible { display: block; }
 
         /* 送信ボタン */
-        .submit-btn {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            padding: 16px 20px;
-            background: #ffffff;
-            border-top: 1px solid #e0e0e0;
-        }
+        .submit-bar { position: fixed; bottom: 0; left: 0; right: 0;
+                      padding: 12px 16px; background: #fff; border-top: 1px solid #e0e0e0; }
+        .submit-inner { width: 100%; max-width: 480px; margin: 0 auto; display: block;
+                        padding: 17px; background: #1A5A38; color: #fff; border: none;
+                        border-radius: 12px; font-size: 18px; font-weight: 600;
+                        cursor: pointer; transition: all .15s; }
+        .submit-inner:disabled { background: #ccc; cursor: not-allowed; }
+        .submit-inner:active:not(:disabled) { transform: scale(.98); }
+        .submit-inner.sending { background: #666; }
 
-        .submit-btn-inner {
-            width: 100%;
-            max-width: 480px;
-            margin: 0 auto;
-            padding: 18px;
-            background: #1A5A38;
-            color: #ffffff;
-            border: none;
-            border-radius: 12px;
-            font-size: 18px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .submit-btn-inner:disabled {
-            background: #cccccc;
-            cursor: not-allowed;
-        }
-
-        .submit-btn-inner:active:not(:disabled) {
-            transform: scale(0.98);
-        }
-
-        .submit-btn-inner.sending {
-            background: #666;
-        }
-
-        /* トースト通知 */
-        .toast {
-            position: fixed;
-            bottom: 100px;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 14px 24px;
-            border-radius: 12px;
-            font-size: 15px;
-            font-weight: 500;
-            color: #ffffff;
-            z-index: 1000;
-            opacity: 0;
-            transition: opacity 0.3s;
-            pointer-events: none;
-        }
-
-        .toast.visible {
-            opacity: 1;
-        }
-
-        .toast.success {
-            background: #1A5A38;
-        }
-
-        .toast.error {
-            background: #e24b4a;
-        }
+        /* トースト */
+        .toast { position: fixed; bottom: 88px; left: 50%;
+                 transform: translateX(-50%); padding: 13px 24px; border-radius: 12px;
+                 font-size: 15px; font-weight: 500; color: #fff; z-index: 1000;
+                 opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+        .toast.visible { opacity: 1; }
+        .toast.success { background: #1A5A38; }
+        .toast.error { background: #e24b4a; }
     </style>
 </head>
 <body>
-    <header class="header">
-        <div class="header-title">🌿 作業記録</div>
+<header class="header">
+    <div class="header-title">🌿 作業記録</div>
+    <div class="header-right">
         <div class="header-date" id="headerDate"></div>
-    </header>
+        <a class="history-link" href="/history">📋 履歴</a>
+    </div>
+</header>
 
-    <div class="container">
-        <!-- Step 1: タスクを選ぶ -->
-        <div class="section">
-            <div class="section-label">Step 1 — タスクを選ぶ</div>
-            <div class="task-grid" id="taskGrid">
-                <button class="task-btn" data-task="収穫">収穫</button>
-                <button class="task-btn" data-task="調整">調整</button>
-                <button class="task-btn" data-task="袋詰め">袋詰め</button>
-                <button class="task-btn" data-task="農薬散布">農薬散布</button>
-                <button class="task-btn" data-task="施肥">施肥</button>
-                <button class="task-btn" data-task="配送">配送</button>
-                <button class="task-btn" data-task="事務">事務</button>
-                <button class="task-btn" data-task="その他">その他</button>
-            </div>
-        </div>
-
-        <!-- Step 2: 時間を選ぶ -->
-        <div class="section">
-            <div class="section-label">Step 2 — 時間を選ぶ</div>
-            <div class="duration-grid" id="durationGrid">
-                <button class="duration-btn" data-duration="30">30分</button>
-                <button class="duration-btn" data-duration="60">1時間</button>
-                <button class="duration-btn" data-duration="90">1.5時間</button>
-                <button class="duration-btn" data-duration="120">2時間</button>
-                <button class="duration-btn" data-duration="180">3時間</button>
-                <button class="duration-btn" data-duration="manual">手入力</button>
-            </div>
-            <input type="number" class="manual-input" id="manualDuration" placeholder="分（例：45）" min="1">
-        </div>
-
-        <!-- Step 3: 圃場を選ぶ -->
-        <div class="section">
-            <div class="section-label">Step 3 — 圃場を選ぶ</div>
-            <div class="field-list" id="fieldList">
-                <button class="field-btn" data-field="クレソン圃場A（成道寺谷）">クレソン圃場A（成道寺谷）</button>
-                <button class="field-btn" data-field="クレソン圃場B（お手水）">クレソン圃場B（お手水）</button>
-                <button class="field-btn" data-field="久住上段">久住上段</button>
-                <button class="field-btn" data-field="久住下段">久住下段</button>
-                <button class="field-btn" data-field="事務所/その他">事務所/その他</button>
-            </div>
-        </div>
-
-        <!-- 作業者トグル -->
-        <div class="section">
-            <div class="section-label">作業者</div>
-            <button class="worker-toggle" id="workerToggle">ひろあき</button>
-        </div>
-
-        <!-- 日付選択 -->
-        <div class="section">
-            <div class="section-label">記録日</div>
-            <input type="date" class="date-input" id="dateInput">
-        </div>
-
-        <!-- メモ欄 -->
-        <div class="section">
-            <div class="section-label">メモ（任意）</div>
-            <textarea class="memo-input" id="memoInput" placeholder="収穫量、気づきなど"></textarea>
-        </div>
-
-        <!-- 確認サマリー -->
-        <div class="summary" id="summary">
-            <div class="summary-text" id="summaryText"></div>
+<div class="container">
+    <!-- Step 1: タスク -->
+    <div class="section">
+        <div class="section-label">Step 1 — タスクを選ぶ</div>
+        <div class="task-grid" id="taskGrid">
+            <button class="btn-sel" data-task="収穫">収穫</button>
+            <button class="btn-sel" data-task="調整">調整</button>
+            <button class="btn-sel" data-task="袋詰め">袋詰め</button>
+            <button class="btn-sel" data-task="農薬散布">農薬散布</button>
+            <button class="btn-sel" data-task="施肥">施肥</button>
+            <button class="btn-sel" data-task="定植">定植</button>
+            <button class="btn-sel" data-task="配送">配送</button>
+            <button class="btn-sel" data-task="事務">事務</button>
+            <button class="btn-sel" data-task="見回り">見回り</button>
+            <button class="btn-sel" data-task="その他">その他</button>
         </div>
     </div>
 
-    <!-- 送信ボタン -->
-    <div class="submit-btn">
-        <button class="submit-btn-inner" id="submitBtn" disabled>✅ 記録する</button>
+    <!-- Step 2: 時間 -->
+    <div class="section">
+        <div class="section-label">Step 2 — 時間を選ぶ</div>
+        <div class="duration-grid" id="durationGrid">
+            <button class="dur-btn" data-duration="30">30分</button>
+            <button class="dur-btn" data-duration="60">1時間</button>
+            <button class="dur-btn" data-duration="90">1.5時間</button>
+            <button class="dur-btn" data-duration="120">2時間</button>
+            <button class="dur-btn" data-duration="150">2.5時間</button>
+            <button class="dur-btn" data-duration="180">3時間</button>
+            <button class="dur-btn" data-duration="manual">手入力</button>
+        </div>
+        <input type="number" class="manual-input" id="manualDuration" placeholder="分（例：45）" min="1">
     </div>
 
-    <!-- トースト通知 -->
-    <div class="toast" id="toast"></div>
+    <!-- Step 3: 圃場 -->
+    <div class="section">
+        <div class="section-label">Step 3 — 圃場を選ぶ</div>
+        <div class="field-list" id="fieldList">
+            <button class="field-btn" data-field="お手水1">お手水1</button>
+            <button class="field-btn" data-field="お手水4">お手水4</button>
+            <button class="field-btn" data-field="成道寺谷">成道寺谷（全般）</button>
+            <button class="field-btn" data-field="成道寺谷7">成道寺谷7（種取り）</button>
+            <button class="field-btn" data-field="久住上段">久住上段</button>
+            <button class="field-btn" data-field="久住下段">久住下段</button>
+            <button class="field-btn" data-field="はたのはら（ハウス）">はたのはら（ハウス）</button>
+            <button class="field-btn" data-field="事務所/その他">事務所/その他</button>
+        </div>
+    </div>
 
-    <script>
-        // 状態管理
-        const state = {
-            task: null,
-            duration: null,
-            field: null,
-            worker: 'ひろあき',
-            date: null,
-            memo: '',
-            sending: false
-        };
+    <!-- 作業者 -->
+    <div class="section">
+        <div class="section-label">作業者</div>
+        <div class="worker-grid" id="workerGrid">
+            <button class="worker-btn selected" data-worker="ひろあき">ひろあき</button>
+            <button class="worker-btn" data-worker="ゆかり">ゆかり</button>
+            <button class="worker-btn" data-worker="ひろあき+ゆかり">2人</button>
+        </div>
+    </div>
 
-        // DOM要素
-        const headerDate = document.getElementById('headerDate');
-        const taskGrid = document.getElementById('taskGrid');
-        const durationGrid = document.getElementById('durationGrid');
-        const manualDuration = document.getElementById('manualDuration');
-        const fieldList = document.getElementById('fieldList');
-        const workerToggle = document.getElementById('workerToggle');
-        const dateInput = document.getElementById('dateInput');
-        const memoInput = document.getElementById('memoInput');
-        const summary = document.getElementById('summary');
-        const summaryText = document.getElementById('summaryText');
-        const submitBtn = document.getElementById('submitBtn');
-        const toast = document.getElementById('toast');
+    <!-- 記録日 -->
+    <div class="section">
+        <div class="section-label">記録日</div>
+        <input type="date" class="date-input" id="dateInput">
+    </div>
 
-        // 今日の日付を設定
-        const today = new Date('{{ today.strftime("%Y-%m-%d") }}');
-        const todayStr = today.toISOString().split('T')[0];
-        dateInput.value = todayStr;
-        state.date = todayStr;
+    <!-- メモ -->
+    <div class="section">
+        <div class="section-label">メモ（任意）</div>
+        <textarea class="memo-input" id="memoInput" placeholder="収穫量・気づきなど"></textarea>
+    </div>
 
-        // ヘッダーの日付表示を更新
-        updateHeaderDate();
+    <!-- 確認サマリー -->
+    <div class="summary" id="summary" id="summaryText"></div>
+</div>
 
-        // 日付表示の更新
-        function updateHeaderDate() {
-            const date = new Date(state.date);
-            const month = date.getMonth() + 1;
-            const day = date.getDate();
-            const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-            const weekday = weekdays[date.getDay()];
-            headerDate.textContent = `${month}月${day}日（${weekday}）`;
+<!-- 送信ボタン -->
+<div class="submit-bar">
+    <button class="submit-inner" id="submitBtn" disabled>✅ 記録する</button>
+</div>
+
+<!-- トースト -->
+<div class="toast" id="toast"></div>
+
+<script>
+const state = { task:null, duration:null, field:null, worker:'ひろあき', date:null, memo:'', sending:false };
+
+const $ = id => document.getElementById(id);
+const todayStr = '{{ today.strftime("%Y-%m-%d") }}';
+$('dateInput').value = todayStr;
+state.date = todayStr;
+
+// ヘッダー日付
+function updateHeaderDate() {
+    const d = new Date(state.date + 'T00:00:00');
+    const DOW = ['日','月','火','水','木','金','土'];
+    $('headerDate').textContent = `${d.getMonth()+1}月${d.getDate()}日（${DOW[d.getDay()]}）`;
+}
+updateHeaderDate();
+
+// タスク
+$('taskGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-task]');
+    if (!b) return;
+    document.querySelectorAll('[data-task]').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    state.task = b.dataset.task;
+    updateUI();
+});
+
+// 時間
+$('durationGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-duration]');
+    if (!b) return;
+    document.querySelectorAll('[data-duration]').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    const dur = b.dataset.duration;
+    const manualEl = $('manualDuration');
+    if (dur === 'manual') {
+        manualEl.classList.add('show');
+        manualEl.focus();
+        state.duration = null;
+    } else {
+        manualEl.classList.remove('show');
+        manualEl.value = '';
+        state.duration = parseInt(dur);
+    }
+    updateUI();
+});
+$('manualDuration').addEventListener('input', () => {
+    const v = parseInt($('manualDuration').value);
+    state.duration = isNaN(v) ? null : v;
+    updateUI();
+});
+
+// 圃場
+$('fieldList').addEventListener('click', e => {
+    const b = e.target.closest('[data-field]');
+    if (!b) return;
+    document.querySelectorAll('[data-field]').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    state.field = b.dataset.field;
+    updateUI();
+});
+
+// 作業者（3択ボタン）
+$('workerGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-worker]');
+    if (!b) return;
+    document.querySelectorAll('[data-worker]').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    state.worker = b.dataset.worker;
+    updateUI();
+});
+
+// 日付
+$('dateInput').addEventListener('change', () => {
+    state.date = $('dateInput').value;
+    updateHeaderDate();
+});
+
+// メモ
+$('memoInput').addEventListener('input', () => { state.memo = $('memoInput').value; });
+
+// UI更新
+function fmtDur(m) {
+    const h = Math.floor(m/60), min = m%60;
+    if (h===0) return `${min}分`;
+    if (min===0) return `${h}時間`;
+    return `${h}時間${min}分`;
+}
+function updateUI() {
+    const valid = state.task && state.duration && state.field && !state.sending;
+    $('submitBtn').disabled = !valid;
+    const sum = $('summary');
+    if (state.task && state.duration && state.field) {
+        sum.textContent = `${state.task} ／ ${fmtDur(state.duration)} ／ ${state.field} ／ ${state.worker}`;
+        sum.classList.add('visible');
+    } else {
+        sum.classList.remove('visible');
+    }
+}
+
+// トースト
+function showToast(msg, type) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} visible`;
+    setTimeout(() => t.classList.remove('visible'), 2200);
+}
+
+// 送信
+$('submitBtn').addEventListener('click', async () => {
+    if (!state.task || !state.duration || !state.field || state.sending) return;
+    state.sending = true;
+    const btn = $('submitBtn');
+    btn.textContent = '送信中...';
+    btn.classList.add('sending');
+    updateUI();
+    try {
+        const res = await fetch('/log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                task: state.task, durationMin: state.duration,
+                field: state.field, worker: state.worker,
+                notes: state.memo, date: state.date
+            })
+        });
+        const result = await res.json();
+        if (result.status === 'ok') {
+            showToast('🌿 登録しました', 'success');
+            // タスク・時間・メモのみリセット（圃場・作業者・日付は維持）
+            state.task = null;
+            state.duration = null;
+            state.memo = '';
+            document.querySelectorAll('[data-task]').forEach(x => x.classList.remove('selected'));
+            document.querySelectorAll('[data-duration]').forEach(x => x.classList.remove('selected'));
+            $('manualDuration').classList.remove('show');
+            $('manualDuration').value = '';
+            $('memoInput').value = '';
+        } else {
+            showToast(`エラー: ${result.message}`, 'error');
         }
-
-        // タスク選択
-        taskGrid.addEventListener('click', (e) => {
-            if (e.target.classList.contains('task-btn')) {
-                document.querySelectorAll('.task-btn').forEach(btn => btn.classList.remove('selected'));
-                e.target.classList.add('selected');
-                state.task = e.target.dataset.task;
-                updateUI();
-            }
-        });
-
-        // 時間選択
-        durationGrid.addEventListener('click', (e) => {
-            if (e.target.classList.contains('duration-btn')) {
-                document.querySelectorAll('.duration-btn').forEach(btn => btn.classList.remove('selected'));
-                e.target.classList.add('selected');
-                
-                const duration = e.target.dataset.duration;
-                if (duration === 'manual') {
-                    manualDuration.classList.add('selected');
-                    manualDuration.focus();
-                    state.duration = null;
-                } else {
-                    manualDuration.classList.remove('selected');
-                    manualDuration.value = '';
-                    state.duration = parseInt(duration);
-                }
-                updateUI();
-            }
-        });
-
-        // 手入力の時間
-        manualDuration.addEventListener('input', () => {
-            const value = parseInt(manualDuration.value);
-            state.duration = isNaN(value) ? null : value;
-            updateUI();
-        });
-
-        // 圃場選択
-        fieldList.addEventListener('click', (e) => {
-            if (e.target.classList.contains('field-btn')) {
-                document.querySelectorAll('.field-btn').forEach(btn => btn.classList.remove('selected'));
-                e.target.classList.add('selected');
-                state.field = e.target.dataset.field;
-                updateUI();
-            }
-        });
-
-        // 作業者トグル
-        workerToggle.addEventListener('click', () => {
-            if (state.worker === 'ひろあき') {
-                state.worker = 'ゆかり';
-            } else {
-                state.worker = 'ひろあき';
-            }
-            workerToggle.textContent = state.worker;
-            updateUI();
-        });
-
-        // 日付選択
-        dateInput.addEventListener('change', () => {
-            state.date = dateInput.value;
-            updateHeaderDate();
-        });
-
-        // メモ入力
-        memoInput.addEventListener('input', () => {
-            state.memo = memoInput.value;
-        });
-
-        // UI更新
-        function updateUI() {
-            // 送信ボタンの有効/無効
-            const isValid = state.task && state.duration && state.field && !state.sending;
-            submitBtn.disabled = !isValid;
-            
-            // 確認サマリーの表示
-            if (state.task && state.duration && state.field) {
-                const durationText = formatDuration(state.duration);
-                summaryText.textContent = `${state.task} ／ ${durationText} ／ ${state.field} ／ ${state.worker}`;
-                summary.classList.add('visible');
-            } else {
-                summary.classList.remove('visible');
-            }
-        }
-
-        // 時間フォーマット
-        function formatDuration(minutes) {
-            if (minutes < 60) {
-                return `${minutes}分`;
-            } else {
-                const hours = Math.floor(minutes / 60);
-                const mins = minutes % 60;
-                if (mins === 0) {
-                    return `${hours}時間`;
-                } else {
-                    return `${hours}時間${mins}分`;
-                }
-            }
-        }
-
-        // トースト表示
-        function showToast(message, type) {
-            toast.textContent = message;
-            toast.className = `toast ${type} visible`;
-            
-            setTimeout(() => {
-                toast.classList.remove('visible');
-            }, 2000);
-        }
-
-        // 送信処理
-        submitBtn.addEventListener('click', async () => {
-            if (!state.task || !state.duration || !state.field || state.sending) {
-                return;
-            }
-
-            state.sending = true;
-            submitBtn.textContent = '送信中...';
-            submitBtn.classList.add('sending');
-            updateUI();
-
-            try {
-                const response = await fetch('/log', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        task: state.task,
-                        durationMin: state.duration,
-                        field: state.field,
-                        worker: state.worker,
-                        notes: state.memo,
-                        date: state.date
-                    })
-                });
-
-                const result = await response.json();
-
-                if (result.status === 'ok') {
-                    showToast('🌿 登録しました', 'success');
-                    
-                    // 成功後のリセット（タスク選択のみ、圃場・作業者・日付は維持）
-                    state.task = null;
-                    document.querySelectorAll('.task-btn').forEach(btn => btn.classList.remove('selected'));
-                    
-                    // メモもクリア
-                    state.memo = '';
-                    memoInput.value = '';
-                    
-                    updateUI();
-                } else {
-                    showToast(`エラー: ${result.message}`, 'error');
-                }
-            } catch (error) {
-                showToast(`エラー: ${error.message}`, 'error');
-            } finally {
-                state.sending = false;
-                submitBtn.textContent = '✅ 記録する';
-                submitBtn.classList.remove('sending');
-                updateUI();
-            }
-        });
-
-        // 初期化
+    } catch(err) {
+        showToast(`エラー: ${err.message}`, 'error');
+    } finally {
+        state.sending = false;
+        btn.textContent = '✅ 記録する';
+        btn.classList.remove('sending');
         updateUI();
-    </script>
+    }
+});
+
+updateUI();
+</script>
 </body>
 </html>
